@@ -1,0 +1,155 @@
+'use client';
+
+import { useEffect, useState, useCallback } from 'react';
+import { Card, CardContent } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { FadeIn, Stagger, StaggerItem } from '@/components/ui/animate';
+import { Skeleton } from '@/components/ui/skeleton';
+import { PageHeader } from '@/components/layouts/page-header';
+import { Building2, Plus, Pencil, Trash2, Users } from 'lucide-react';
+import { toast } from 'sonner';
+import { useTranslation } from '@/context/locale-context';
+import { useLiveRefresh } from '@/context/live-updates-context';
+
+export function DepartmentsClient() {
+  const { t } = useTranslation();
+  const [departments, setDepartments] = useState<any[]>([]);
+  const [users, setUsers] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [showDialog, setShowDialog] = useState(false);
+  const [editing, setEditing] = useState<any>(null);
+  const [name, setName] = useState('');
+  const [headId, setHeadId] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const fetchData = useCallback(() => {
+    setLoading(true);
+    Promise.all([
+      fetch('/api/departments').then(r => r.json()),
+      fetch('/api/users').then(r => r.json()),
+    ])
+      .then(([d, u]) => {
+        setDepartments(Array.isArray(d) ? d : []);
+        setUsers(Array.isArray(u) ? u : []);
+      })
+      .catch(console.error)
+      .finally(() => setLoading(false));
+  }, []);
+
+  useEffect(() => { fetchData(); }, [fetchData]);
+
+  useLiveRefresh(['departments', 'users'], () => {
+    fetchData();
+  });
+
+  function openCreate() {
+    setEditing(null); setName(''); setHeadId(''); setShowDialog(true);
+  }
+  function openEdit(dept: any) {
+    setEditing(dept); setName(dept?.name ?? ''); setHeadId(dept?.headId ?? ''); setShowDialog(true);
+  }
+
+  async function handleSave(e: React.FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      const url = editing ? `/api/departments/${editing.id}` : '/api/departments';
+      const method = editing ? 'PUT' : 'POST';
+      const res = await fetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, headId: headId || null }),
+      });
+      if (!res.ok) { const data = await res.json(); toast.error(data?.error ?? t('common.error')); return; }
+      toast.success(editing ? t('departments.updated') : t('departments.created'));
+      setShowDialog(false); fetchData();
+    } catch { toast.error(t('common.serverError')); } finally { setSaving(false); }
+  }
+
+  async function handleDelete(id: string) {
+    if (!confirm(t('departments.deleteConfirm'))) return;
+    try {
+      await fetch(`/api/departments/${id}`, { method: 'DELETE' });
+      toast.success(t('departments.deleted')); fetchData();
+    } catch { toast.error(t('common.error')); }
+  }
+
+  return (
+    <div className="space-y-6">
+      <FadeIn>
+        <PageHeader
+          title={t('departments.title')}
+          description={t('departments.subtitle')}
+          icon={<Building2 className="h-6 w-6 text-primary" aria-hidden />}
+          actions={
+            <Button onClick={openCreate} className="gap-2">
+              <Plus className="h-4 w-4" /> {t('departments.newDept')}
+            </Button>
+          }
+        />
+      </FadeIn>
+
+      {loading ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4" aria-busy="true">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <Skeleton key={i} className="h-32 rounded-lg" />
+          ))}
+        </div>
+      ) : (
+        <Stagger staggerDelay={0.05}>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {departments.map((dept: any) => (
+              <StaggerItem key={dept?.id}>
+                <Card>
+                  <CardContent className="p-5">
+                    <div className="flex items-start justify-between">
+                      <div>
+                        <h3 className="font-medium text-lg">{dept?.name ?? ''}</h3>
+                        <p className="text-sm text-muted-foreground mt-1">
+                          {t('common.headLabel')} {dept?.head?.name ?? t('common.notAssigned')}
+                        </p>
+                        <div className="flex gap-4 mt-2 text-xs text-muted-foreground">
+                          <span className="flex items-center gap-1"><Users className="h-3 w-3" />{dept?._count?.employees ?? 0} {t('common.employeesShort')}</span>
+                          <span>{dept?._count?.tasks ?? 0} {t('common.tasksShort')}</span>
+                        </div>
+                      </div>
+                      <div className="flex gap-1">
+                        <Button size="icon-sm" variant="ghost" onClick={() => openEdit(dept)} aria-label={t('common.edit')}><Pencil className="h-4 w-4" /></Button>
+                        <Button size="icon-sm" variant="ghost" onClick={() => handleDelete(dept?.id)} aria-label={t('common.delete')}><Trash2 className="h-4 w-4 text-destructive" /></Button>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              </StaggerItem>
+            ))}
+          </div>
+        </Stagger>
+      )}
+
+      {showDialog && (
+        <Dialog open onOpenChange={() => setShowDialog(false)}>
+          <DialogContent className="max-w-md">
+            <DialogHeader><DialogTitle>{editing ? t('departments.editDept') : t('departments.newDept')}</DialogTitle></DialogHeader>
+            <form onSubmit={handleSave} className="space-y-4">
+              <div className="space-y-2"><Label>{t('departments.nameLabel')}</Label><Input value={name} onChange={e => setName(e.target.value)} required /></div>
+              <div className="space-y-2">
+                <Label>{t('common.head')}</Label>
+                <select className="w-full h-10 rounded-lg border border-input bg-background px-3 text-sm" value={headId} onChange={e => setHeadId(e.target.value)}>
+                  <option value="">{t('common.notSelected')}</option>
+                  {users.filter((u: any) => u?.role === 'HEAD' || u?.role === 'ADMIN').map((u: any) => <option key={u?.id} value={u?.id}>{u?.name}</option>)}
+                </select>
+              </div>
+              <div className="flex justify-end gap-2">
+                <Button type="button" variant="outline" onClick={() => setShowDialog(false)}>{t('common.cancel')}</Button>
+                <Button type="submit" loading={saving}>{t('common.save')}</Button>
+              </div>
+            </form>
+          </DialogContent>
+        </Dialog>
+      )}
+    </div>
+  );
+}

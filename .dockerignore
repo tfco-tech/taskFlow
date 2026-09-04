@@ -1,0 +1,16 @@
+# Docker build context ignores (keep images small and fast)
+.git
+.pgdata
+.idea
+.vscode
+**/.next
+**/node_modules
+**/data/uploads
+**/*.tsbuildinfo
+**/*.log
+nextjs_space/.env
+nextjs_space/.env.local
+docs
+scripts/start-local.ps1
+README.md
+*.md

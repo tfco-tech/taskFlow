@@ -1,0 +1,373 @@
+'use client';
+
+import { useEffect, useState, useCallback, useMemo } from 'react';
+import { useSearchParams, useRouter, usePathname } from 'next/navigation';
+import { Card, CardContent } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { FadeIn, Stagger, StaggerItem } from '@/components/ui/animate';
+import { Skeleton } from '@/components/ui/skeleton';
+import { PageHeader } from '@/components/layouts/page-header';
+import { Plus, Search, ListTodo, LayoutList, KanbanSquare } from 'lucide-react';
+import { STATUS_KEYS } from '@/lib/i18n/dictionaries';
+import { cn } from '@/lib/utils';
+import { CreateTaskDialog } from './create-task-dialog';
+import { HelpTip } from '@/components/ui/help-tip';
+import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
+import { TaskCard } from '@/components/task-card';
+import { toast } from 'sonner';
+import { useTranslation } from '@/context/locale-context';
+import { hasAdminAccess } from '@/lib/admin-access';
+import { useLiveRefresh } from '@/context/live-updates-context';
+
+interface TasksClientProps {
+  user: { id: string; role: string; departmentId: string | null; isSuperAdmin?: boolean };
+}
+
+const KANBAN_STATUS_KEYS = ['NEW', 'IN_PROGRESS', 'REVIEW', 'DONE', 'PROBLEM', 'REJECTED'] as const;
+
+export function TasksClient({ user }: TasksClientProps) {
+  const { t, statusLabels } = useTranslation();
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+  const [tasks, setTasks] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const [priorityFilter, setPriorityFilter] = useState('');
+  const [scope, setScope] = useState(() => searchParams.get('scope') ?? '');
+  const [showCreate, setShowCreate] = useState(false);
+  const [view, setView] = useState<'list' | 'kanban'>('list');
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const [dragOverCol, setDragOverCol] = useState<string | null>(null);
+
+  const kanbanColumns = useMemo(
+    () => KANBAN_STATUS_KEYS.map((key) => ({ key, label: statusLabels[key] ?? key })),
+    [statusLabels]
+  );
+
+  useEffect(() => {
+    const saved = typeof window !== 'undefined' ? localStorage.getItem('taskflow_tasks_view') : null;
+    if (saved === 'list' || saved === 'kanban') setView(saved);
+  }, []);
+
+  useEffect(() => {
+    const fromUrl = searchParams.get('scope') ?? '';
+    setScope((prev) => (prev === fromUrl ? prev : fromUrl));
+  }, [searchParams]);
+
+  function changeScope(next: string) {
+    setScope(next);
+    const params = new URLSearchParams(searchParams.toString());
+    if (next) params.set('scope', next);
+    else params.delete('scope');
+    const qs = params.toString();
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  }
+
+  const changeView = (v: 'list' | 'kanban') => {
+    setView(v);
+    try { localStorage.setItem('taskflow_tasks_view', v); } catch {}
+  };
+
+  const fetchTasks = useCallback(() => {
+    const params = new URLSearchParams();
+    // Keep subtasks for "assigned to me"; otherwise show top-level only.
+    if (scope !== 'assigned') params.set('topLevel', 'true');
+    if (statusFilter) params.set('status', statusFilter);
+    if (priorityFilter) params.set('priority', priorityFilter);
+    if (scope) params.set('scope', scope);
+    setLoading(true);
+    fetch(`/api/tasks?${params}`)
+      .then((r) => r.json())
+      .then((data) => setTasks(Array.isArray(data) ? data : []))
+      .catch(console.error)
+      .finally(() => setLoading(false));
+  }, [statusFilter, priorityFilter, scope]);
+
+  useEffect(() => { fetchTasks(); }, [fetchTasks]);
+
+  useLiveRefresh(['tasks'], () => {
+    fetchTasks();
+  });
+
+  const moveTask = useCallback(async (taskId: string, newStatus: string) => {
+    const current = tasks.find((t: any) => t?.id === taskId);
+    if (!current || (current?.status ?? '') === newStatus) return;
+    const snapshot = tasks;
+    setTasks((ts) => ts.map((t: any) => (t?.id === taskId ? { ...t, status: newStatus } : t)));
+    try {
+      const res = await fetch(`/api/tasks/${taskId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: newStatus }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err?.error || t('tasks.statusChangeFailed'));
+      }
+      const updated = await res.json();
+      setTasks((ts) => ts.map((t: any) => (t?.id === taskId ? { ...t, ...updated } : t)));
+      toast.success(t('tasks.statusChanged', { status: statusLabels[newStatus] ?? newStatus }));
+    } catch (e: any) {
+      setTasks(snapshot);
+      toast.error(e?.message || t('tasks.statusChangeFailed'));
+    }
+  }, [tasks, t, statusLabels]);
+
+  const filtered = (tasks ?? []).filter((t: any) =>
+    (t?.title ?? '').toLowerCase().includes(search.toLowerCase())
+  );
+
+  const canCreate = user?.role === 'ADMIN' || user?.role === 'HEAD' || user?.role === 'EMPLOYEE';
+  const hasFilters = !!(search || statusFilter || priorityFilter || scope);
+  const isAdminUser = hasAdminAccess(user);
+  const isPureAdmin = user?.role === 'ADMIN';
+  const isSuperAdminWithDept = !!user?.isSuperAdmin && !!user?.departmentId && !isPureAdmin;
+
+  const myTasksTab = { key: 'assigned', label: t('tasks.scopeAssigned'), hint: t('tasks.scopeAssignedHint') };
+
+  const headScopeTabs = [
+    { key: '', label: t('tasks.scopeAll'), hint: t('tasks.scopeAllHint') },
+    { key: 'incoming', label: t('tasks.scopeIncoming'), hint: t('tasks.scopeIncomingHint') },
+    { key: 'outgoing', label: t('tasks.scopeOutgoing'), hint: t('tasks.scopeOutgoingHint') },
+    myTasksTab,
+  ];
+
+  const superAdminScopeTabs = [
+    { key: '', label: t('tasks.scopeGlobal'), hint: t('tasks.scopeGlobalHint') },
+    { key: 'dept', label: t('tasks.scopeMyDepartment'), hint: t('tasks.scopeAllHint') },
+    { key: 'incoming', label: t('tasks.scopeIncoming'), hint: t('tasks.scopeIncomingHint') },
+    { key: 'outgoing', label: t('tasks.scopeOutgoing'), hint: t('tasks.scopeOutgoingHint') },
+    myTasksTab,
+  ];
+
+  const employeeScopeTabs = [
+    { key: '', label: t('tasks.scopeAll'), hint: t('tasks.scopeEmployeeAllHint') },
+    myTasksTab,
+    { key: 'created', label: t('tasks.scopeCreated'), hint: t('tasks.scopeCreatedHint') },
+  ];
+
+  const adminScopeTabs = [
+    { key: '', label: t('tasks.scopeGlobal'), hint: t('tasks.scopeGlobalHint') },
+    myTasksTab,
+  ];
+
+  const scopeTabs =
+    user?.role === 'EMPLOYEE' && !isAdminUser
+      ? employeeScopeTabs
+      : isSuperAdminWithDept
+        ? superAdminScopeTabs
+        : isAdminUser
+          ? adminScopeTabs
+          : headScopeTabs;
+
+  const showScopeTabs = true;
+
+  function canDragTask(task: any) {
+    if (hasAdminAccess(user)) return true;
+    if (user?.role === 'HEAD') {
+      return task?.departmentId === user.departmentId || task?.originDepartmentId === user.departmentId;
+    }
+    return task?.assignee?.id === user?.id || task?.creator?.id === user?.id;
+  }
+
+  return (
+    <div className="space-y-6">
+      <FadeIn>
+        <PageHeader
+          title={t('tasks.title')}
+          description={t('tasks.subtitle')}
+          tip={<HelpTip text={t('tasks.helpTip')} />}
+          actions={
+            canCreate ? (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button onClick={() => setShowCreate(true)} className="gap-2">
+                    <Plus className="h-4 w-4" /> {t('tasks.newTask')}
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent side="left">{t('tasks.newTaskTip')}</TooltipContent>
+              </Tooltip>
+            ) : undefined
+          }
+        />
+      </FadeIn>
+
+      {showScopeTabs && (
+        <div className="flex flex-wrap items-center gap-2">
+          {scopeTabs.map((tab) => (
+            <Tooltip key={tab.key}>
+              <TooltipTrigger asChild>
+                <Button
+                  size="sm"
+                  variant={scope === tab.key ? 'default' : 'outline'}
+                  onClick={() => changeScope(tab.key)}
+                >
+                  {tab.label}
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="bottom" className="max-w-xs text-xs">{tab.hint}</TooltipContent>
+            </Tooltip>
+          ))}
+        </div>
+      )}
+
+      <div className="flex flex-wrap gap-3">
+        <div className="relative flex-1 min-w-[200px]">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input placeholder={t('tasks.searchPlaceholder')} value={search} onChange={(e) => setSearch(e.target.value)} className="pl-10" />
+        </div>
+        <select className="h-10 rounded-lg border border-input bg-background px-3 text-sm" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+          <option value="">{t('tasks.allStatuses')}</option>
+          {STATUS_KEYS.map((k) => <option key={k} value={k}>{statusLabels[k]}</option>)}
+        </select>
+        <select className="h-10 rounded-lg border border-input bg-background px-3 text-sm" value={priorityFilter} onChange={(e) => setPriorityFilter(e.target.value)}>
+          <option value="">{t('tasks.allPriorities')}</option>
+          {(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'] as const).map((k) => (
+            <option key={k} value={k}>{t(`priority.${k}`)}</option>
+          ))}
+        </select>
+        <div className="flex items-center rounded-lg border border-input bg-background p-0.5">
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button
+                type="button"
+                onClick={() => changeView('list')}
+                className={cn(
+                  'flex items-center gap-1.5 rounded-md px-3 h-9 text-sm transition-colors',
+                  view === 'list' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'
+                )}
+              >
+                <LayoutList className="h-4 w-4" /> {t('tasks.viewList')}
+              </button>
+            </TooltipTrigger>
+            <TooltipContent side="bottom">{t('tasks.viewListTip')}</TooltipContent>
+          </Tooltip>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button
+                type="button"
+                onClick={() => changeView('kanban')}
+                className={cn(
+                  'flex items-center gap-1.5 rounded-md px-3 h-9 text-sm transition-colors',
+                  view === 'kanban' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'
+                )}
+              >
+                <KanbanSquare className="h-4 w-4" /> {t('tasks.viewKanban')}
+              </button>
+            </TooltipTrigger>
+            <TooltipContent side="bottom">{t('tasks.viewKanbanTip')}</TooltipContent>
+          </Tooltip>
+        </div>
+      </div>
+
+      {loading ? (
+        <div className="space-y-3" aria-busy="true" aria-label={t('common.loading')}>
+          {Array.from({ length: 5 }).map((_, i) => (
+            <Skeleton key={i} className="h-28 rounded-lg" />
+          ))}
+        </div>
+      ) : (filtered?.length ?? 0) === 0 ? (
+        <Card>
+          <CardContent className="p-10 text-center">
+            <div className="mx-auto mb-3 inline-flex rounded-full bg-primary/10 p-3">
+              <ListTodo className="h-6 w-6 text-primary" />
+            </div>
+            <p className="font-medium">{hasFilters ? t('tasks.emptyFiltered') : t('tasks.emptyNone')}</p>
+            <p className="text-sm text-muted-foreground mt-1">
+              {hasFilters
+                ? t('tasks.emptyFilteredHint')
+                : canCreate ? t('tasks.emptyCreateHint') : t('tasks.emptyWaitHint')}
+            </p>
+            {canCreate && !hasFilters && (
+              <Button onClick={() => setShowCreate(true)} className="gap-2 mt-4">
+                <Plus className="h-4 w-4" /> {t('tasks.createTask')}
+              </Button>
+            )}
+          </CardContent>
+        </Card>
+      ) : view === 'list' ? (
+        <Stagger staggerDelay={0.03} className="space-y-3">
+          {filtered.map((task: any) => (
+            <StaggerItem key={task?.id}>
+              <TaskCard task={task} />
+            </StaggerItem>
+          ))}
+        </Stagger>
+      ) : (
+        <div className="space-y-3">
+          <p className="text-xs text-muted-foreground">{t('tasks.kanbanDragHint')}</p>
+          <div className="flex gap-4 overflow-x-auto pb-4">
+            {kanbanColumns.map((col) => {
+              const colTasks = filtered.filter((t: any) => (t?.status ?? '') === col.key);
+              const isOver = dragOverCol === col.key;
+              return (
+                <div key={col.key} className="flex-shrink-0 w-72">
+                  <div className="flex items-center justify-between mb-3 px-1">
+                    <span className="text-sm font-semibold">{col.label}</span>
+                    <span className="text-xs text-muted-foreground bg-muted rounded-full px-2 py-0.5">{colTasks.length}</span>
+                  </div>
+                  <div
+                    onDragOver={(e) => {
+                      if (!draggingId) return;
+                      e.preventDefault();
+                      e.dataTransfer.dropEffect = 'move';
+                      if (dragOverCol !== col.key) setDragOverCol(col.key);
+                    }}
+                    onDragLeave={(e) => {
+                      if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+                        setDragOverCol((c) => (c === col.key ? null : c));
+                      }
+                    }}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      const id = e.dataTransfer.getData('text/plain') || draggingId;
+                      setDragOverCol(null);
+                      setDraggingId(null);
+                      if (id) moveTask(id, col.key);
+                    }}
+                    className={cn(
+                      'space-y-3 min-h-[120px] rounded-lg p-2 transition-colors',
+                      isOver ? 'bg-primary/10 ring-2 ring-primary/40' : 'bg-muted/30'
+                    )}
+                  >
+                    {colTasks.length === 0 ? (
+                      <p className="text-xs text-muted-foreground text-center py-6">
+                        {isOver ? t('tasks.kanbanDropHere') : t('tasks.kanbanNoTasks')}
+                      </p>
+                    ) : (
+                      colTasks.map((task: any) => (
+                        <div key={task?.id} className={cn('transition-opacity', draggingId === task?.id && 'opacity-40')}>
+                          <TaskCard
+                            task={task}
+                            compact
+                            hideStatus
+                            draggable={canDragTask(task)}
+                            onDragStart={(e) => {
+                              if (!canDragTask(task)) return;
+                              e.dataTransfer.effectAllowed = 'move';
+                              e.dataTransfer.setData('text/plain', task?.id ?? '');
+                              setDraggingId(task?.id ?? null);
+                            }}
+                            onDragEnd={() => {
+                              setDraggingId(null);
+                              setDragOverCol(null);
+                            }}
+                          />
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {showCreate && <CreateTaskDialog user={user} onClose={() => setShowCreate(false)} onCreated={() => { setShowCreate(false); fetchTasks(); }} />}
+    </div>
+  );
+}

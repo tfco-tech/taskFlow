@@ -1,0 +1,263 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { HelpTip } from '@/components/ui/help-tip';
+import { DeadlineInput, parseDeadlineInput } from '@/components/deadline-input';
+import { TaskFileUploadField } from '@/components/task-attachments';
+import { uploadTaskAttachments } from '@/lib/upload-attachment-client';
+import { toast } from 'sonner';
+import { useTranslation } from '@/context/locale-context';
+import { PRIORITY_KEYS } from '@/lib/i18n/dictionaries';
+import { hasAdminAccess } from '@/lib/admin-access';
+
+/** Sentinel: route task to all department heads until one claims it. */
+const ALL_HEADS_VALUE = '__ALL_HEADS__';
+
+interface Props {
+  onClose: () => void;
+  onCreated: () => void;
+  parentId?: string;
+  user?: { id: string; role: string; departmentId: string | null; isSuperAdmin?: boolean };
+}
+
+export function CreateTaskDialog({ onClose, onCreated, parentId, user }: Props) {
+  const { t } = useTranslation();
+  const isAdminUser = hasAdminAccess(user);
+  const isEmployee = !isAdminUser && user?.role === 'EMPLOYEE';
+  const isHead = !isAdminUser && user?.role === 'HEAD';
+  const isEmployeeSubtask = isEmployee && !!parentId;
+  const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [priority, setPriority] = useState('MEDIUM');
+  const [deadline, setDeadline] = useState('');
+  const [departmentId, setDepartmentId] = useState('');
+  const [assigneeId, setAssigneeId] = useState('');
+  const [departments, setDepartments] = useState<any[]>([]);
+  const [users, setUsers] = useState<any[]>([]);
+  const [pendingFiles, setPendingFiles] = useState<File[]>([]);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    fetch('/api/departments').then(r => r.json()).then(d => setDepartments(Array.isArray(d) ? d : []));
+    if (!isEmployee) {
+      fetch('/api/users').then(r => r.json()).then(d => setUsers(Array.isArray(d) ? d : []));
+    }
+  }, [isEmployee]);
+
+  useEffect(() => {
+    if (isEmployee && user?.departmentId && !departmentId) {
+      setDepartmentId(user.departmentId);
+    }
+  }, [isEmployee, user?.departmentId, departmentId]);
+
+  const filteredUsers =
+    departmentId && departmentId !== ALL_HEADS_VALUE
+      ? users.filter((u: any) => u?.departmentId === departmentId)
+      : users;
+
+  const isAllHeads = !parentId && departmentId === ALL_HEADS_VALUE;
+
+  const isCrossDepartment =
+    !isAdminUser &&
+    !parentId &&
+    !isAllHeads &&
+    !!user?.departmentId &&
+    !!departmentId &&
+    departmentId !== user.departmentId &&
+    (isHead || isEmployee);
+
+  const isSameDepartment =
+    isEmployee && !isAllHeads && !!departmentId && departmentId === user?.departmentId;
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (isEmployee && !parentId && !departmentId) {
+      toast.error(t('tasks.create.departmentRequired'));
+      return;
+    }
+    let parsedDeadline: Date | null = null;
+    if (deadline.trim()) {
+      parsedDeadline = parseDeadlineInput(deadline);
+      if (!parsedDeadline) {
+        toast.error(t('common.invalidDeadline'));
+        return;
+      }
+    }
+    setLoading(true);
+    try {
+      const payload: Record<string, unknown> = {
+        title,
+        description: description || null,
+        priority,
+        deadline: parsedDeadline?.toISOString() ?? null,
+        parentId: parentId || null,
+      };
+      if (!isEmployeeSubtask) {
+        if (isAllHeads) {
+          payload.departmentId = null;
+          payload.unassignedDepartment = true;
+        } else {
+          payload.departmentId = departmentId || null;
+        }
+      }
+      if (isHead || isAdminUser) {
+        payload.assigneeId = isCrossDepartment || isAllHeads ? null : (assigneeId || null);
+      }
+      const res = await fetch('/api/tasks', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) { const data = await res.json(); toast.error(data?.error ?? t('common.error')); return; }
+      const created = await res.json();
+      if (pendingFiles.length > 0 && created?.id) {
+        try {
+          await uploadTaskAttachments(created.id, pendingFiles);
+        } catch (e: unknown) {
+          toast.error(e instanceof Error ? e.message : t('tasks.create.attachmentsPartialFailed'));
+        }
+      }
+      toast.success(
+        parentId
+          ? t('tasks.create.subtaskCreated')
+          : isAllHeads
+            ? t('tasks.create.allHeadsCreated')
+            : isEmployee
+              ? (isCrossDepartment ? t('tasks.create.employeeCrossDeptCreated') : t('tasks.create.employeeCreated'))
+              : t('tasks.create.created'),
+      );
+      onCreated();
+    } catch { toast.error(t('common.serverError')); } finally { setLoading(false); }
+  }
+
+  return (
+    <Dialog open onOpenChange={onClose}>
+      <DialogContent className="max-w-lg">
+        <DialogHeader>
+          <DialogTitle>{parentId ? t('tasks.create.newSubtask') : t('tasks.create.newTask')}</DialogTitle>
+          <p className="text-sm text-muted-foreground">
+            {isEmployeeSubtask
+              ? t('tasks.create.employeeSubtaskSubtitle')
+              : isEmployee
+                ? t('tasks.create.employeeSubtitle')
+                : t('tasks.create.subtitle')}
+          </p>
+        </DialogHeader>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="space-y-2"><Label>{t('tasks.create.titleLabel')}</Label><Input value={title} onChange={e => setTitle(e.target.value)} placeholder={t('tasks.create.titlePlaceholder')} required /></div>
+          <div className="space-y-2"><Label>{t('tasks.create.descriptionLabel')}</Label><Textarea value={description} onChange={e => setDescription(e.target.value)} rows={3} placeholder={t('tasks.create.descriptionPlaceholder')} /></div>
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label className="flex items-center gap-1.5">{t('common.priority')} <HelpTip text={t('tasks.create.priorityTip')} /></Label>
+              <select className="w-full h-10 rounded-lg border border-input bg-background px-3 text-sm" value={priority} onChange={e => setPriority(e.target.value)}>
+                {PRIORITY_KEYS.map((k) => <option key={k} value={k}>{t(`priority.${k}`)}</option>)}
+              </select>
+            </div>
+            <div className="space-y-2"><Label className="flex items-center gap-1.5">{t('common.deadline')} <HelpTip text={t('tasks.create.deadlineTip')} /></Label><DeadlineInput value={deadline} onChange={setDeadline} /></div>
+          </div>
+
+          {isEmployee ? (
+            isEmployeeSubtask ? (
+              <div className="rounded-lg border border-primary/30 bg-primary/10 p-3 text-xs text-muted-foreground">
+                {t('tasks.create.employeeSubtaskNote')}
+              </div>
+            ) : (
+              <>
+                <div className="space-y-2">
+                  <Label className="flex items-center gap-1.5">{t('tasks.create.targetDepartment')} <HelpTip text={t('tasks.create.employeeDepartmentTip')} /></Label>
+                  <select
+                    className="w-full h-10 rounded-lg border border-input bg-background px-3 text-sm"
+                    value={departmentId}
+                    onChange={e => setDepartmentId(e.target.value)}
+                    required
+                  >
+                    <option value="">{t('common.notSelected')}</option>
+                    <option value={ALL_HEADS_VALUE}>{t('tasks.create.allHeadsOption')}</option>
+                    {departments.map((d: any) => <option key={d?.id} value={d?.id}>{d?.name}</option>)}
+                  </select>
+                </div>
+                {isAllHeads && (
+                  <div className="rounded-lg border border-primary/30 bg-primary/10 p-3 text-xs text-muted-foreground">
+                    {t('tasks.create.allHeadsNote')}
+                  </div>
+                )}
+                {isCrossDepartment && (
+                  <div className="rounded-lg border border-primary/30 bg-primary/10 p-3 text-xs text-muted-foreground">
+                    {t('tasks.create.crossDeptNote')}
+                  </div>
+                )}
+                {isSameDepartment && (
+                  <div className="rounded-lg border border-primary/30 bg-primary/10 p-3 text-xs text-muted-foreground">
+                    {t('tasks.create.employeeSameDeptNote')}
+                  </div>
+                )}
+              </>
+            )
+          ) : (
+            <>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label className="flex items-center gap-1.5">{t('common.department')} <HelpTip text={t('tasks.create.departmentTip')} /></Label>
+                  <select
+                    className="w-full h-10 rounded-lg border border-input bg-background px-3 text-sm"
+                    value={departmentId}
+                    onChange={e => {
+                      setDepartmentId(e.target.value);
+                      if (e.target.value === ALL_HEADS_VALUE) setAssigneeId('');
+                    }}
+                  >
+                    <option value="">{t('common.notSelected')}</option>
+                    <option value={ALL_HEADS_VALUE}>{t('tasks.create.allHeadsOption')}</option>
+                    {departments.map((d: any) => <option key={d?.id} value={d?.id}>{d?.name}</option>)}
+                  </select>
+                </div>
+                <div className="space-y-2">
+                  <Label className="flex items-center gap-1.5">{t('common.assignee')} <HelpTip text={t('tasks.create.assigneeTip')} /></Label>
+                  <select
+                    className="w-full h-10 rounded-lg border border-input bg-background px-3 text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                    value={isCrossDepartment || isAllHeads ? '' : assigneeId}
+                    onChange={e => setAssigneeId(e.target.value)}
+                    disabled={isCrossDepartment || isAllHeads}
+                  >
+                    <option value="">{t('common.notSelected')}</option>
+                    {filteredUsers.map((u: any) => <option key={u?.id} value={u?.id}>{u?.name}</option>)}
+                  </select>
+                </div>
+              </div>
+              {isAllHeads && (
+                <div className="rounded-lg border border-primary/30 bg-primary/10 p-3 text-xs text-muted-foreground">
+                  {t('tasks.create.allHeadsNote')}
+                </div>
+              )}
+              {isCrossDepartment && (
+                <div className="rounded-lg border border-primary/30 bg-primary/10 p-3 text-xs text-muted-foreground">
+                  {t('tasks.create.crossDeptNote')}
+                </div>
+              )}
+            </>
+          )}
+
+          <TaskFileUploadField
+            files={pendingFiles}
+            onChange={setPendingFiles}
+            disabled={loading}
+            label={t('tasks.create.attachmentsLabel')}
+            hint={t('tasks.create.attachmentsHint')}
+            uploadLabel={t('common.upload')}
+            emptyLabel={t('tasks.create.noAttachmentsYet')}
+          />
+
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="outline" onClick={onClose}>{t('common.cancel')}</Button>
+            <Button type="submit" loading={loading}>{t('common.create')}</Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
