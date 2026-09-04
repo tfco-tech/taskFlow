@@ -8,7 +8,6 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { User, Lock } from 'lucide-react';
-import Link from 'next/link';
 import { useTranslation } from '@/context/locale-context';
 import { LanguageSwitcher } from '@/components/language-switcher';
 import { BrandMark } from '@/components/brand-mark';
@@ -100,12 +99,6 @@ export function LoginForm() {
             <Button type="submit" className="w-full" loading={loading}>
               {t('auth.loginButton')}
             </Button>
-            <p className="text-center text-sm text-muted-foreground">
-              {t('auth.noAccount')}{' '}
-              <Link href="/signup" className="text-primary underline-offset-4 hover:underline focus-visible:underline">
-                {t('auth.signupLink')}
-              </Link>
-            </p>
           </form>
         </CardContent>
       </Card>

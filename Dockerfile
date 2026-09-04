@@ -10,6 +10,11 @@ WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY nextjs_space/ .
 RUN npx prisma generate
+# Placeholders only for Next.js build-time page data collection (runtime uses compose env)
+ENV DATABASE_URL="postgresql://taskflow:taskflow@localhost:5432/taskflow?schema=public"
+ENV NEXTAUTH_SECRET="build-time-placeholder"
+ENV AUTH_SECRET="build-time-placeholder"
+ENV NEXTAUTH_URL="http://localhost:3000"
 RUN npm run build
 
 FROM node:22-alpine AS runner
@@ -22,11 +27,12 @@ RUN addgroup --system --gid 1001 nodejs \
   && mkdir -p /app/data/uploads \
   && chown -R nextjs:nodejs /app/data
 
-COPY --from=builder /app/public ./public
-COPY --from=builder /app/.next ./.next
-COPY --from=builder /app/node_modules ./node_modules
-COPY --from=builder /app/package.json ./package.json
-COPY --from=builder /app/prisma ./prisma
+COPY --from=builder --chown=nextjs:nodejs /app/public ./public
+COPY --from=builder --chown=nextjs:nodejs /app/.next ./.next
+COPY --from=builder --chown=nextjs:nodejs /app/node_modules ./node_modules
+COPY --from=builder --chown=nextjs:nodejs /app/package.json ./package.json
+COPY --from=builder --chown=nextjs:nodejs /app/prisma ./prisma
+COPY --from=builder --chown=nextjs:nodejs /app/scripts ./scripts
 
 USER nextjs
 EXPOSE 3000

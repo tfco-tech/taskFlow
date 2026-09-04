@@ -155,7 +155,8 @@ Detailed access rules (visibility, filters, permissions, cross-department flow):
 - **Slack notifications** — the same events are sent as structured DMs to each recipient’s **Slack ID** via `SLACK_BOT_TOKEN` (see [docs/SLACK.md](docs/SLACK.md)). Without the token, Slack is skipped. Default bot display name: **silence | TaskFlow**. Message labels are in **English** and always include department, status, and priority (emoji only on titles/labels). In the Slack app settings enable **App Home → Messages Tab** (otherwise API returns `messages_tab_disabled`). Each user needs a real Slack member ID (`U…`), not a placeholder.
 - **Team products** — **ADMIN / super admin** manage apps at `/products` (title, URL, description, icon, order, visibility, department restrictions; empty = all departments). Everyone else only sees the **Ecosystem** list in the sidebar (with an info icon for descriptions). After adding Prisma models, stop `npm run dev` and run `npx prisma generate` if Windows locks the query engine.
 - **Department news** — left sidebar **News** (`/news`) for all roles. **ADMIN / super admin / HEAD** create and manage announcements with required department targeting, optional expiry, and an **urgent** flag. Body uses a **WYSIWYG editor** (no raw markup in the field; see **[docs/NEWS_MARKDOWN.md](docs/NEWS_MARKDOWN.md)**). Unread active news open in a popup once per browser session after login; urgent items keep resurfacing on their interval. Unread count badge on the sidebar link. Live SSE topic: `news`.
-- Brand mark in UI: **silence | TaskFlow** (sidebar, login, signup).
+- Brand mark in UI: **silence | TaskFlow** (sidebar, login).
+- **No public self-registration** — `/signup` redirects to login; `POST /api/signup` returns 403. New users are created only by **ADMIN / super admin** in the Users panel (`POST /api/users`).
 - **Live updates (SSE)** — `/api/live` pushes events so notifications, task lists, task details, dashboard stats, users, departments, org chart, products, and news refresh online without reloading the page (also refreshes on window focus).
 - **Deadline format** — displayed and entered as `DD.MM.YYYY` (e.g. `15.09.2026`) via `lib/date-format.ts`, `DeadlineDate`, and `DeadlineInput`. **Creation time** (`DD.MM.YYYY HH:mm`) is available in the expandable card details and on the open task detail sidebar.
 - REST API under `/api/` (mobile-ready)
@@ -166,7 +167,7 @@ The UI supports **3 languages**: Ukrainian (UA, default), Russian (RU), and Engl
 
 - Translation files: `nextjs_space/messages/{ua,ru,en}.json`
 - Context: `context/locale-context.tsx` — `useTranslation()` hook
-- Language switcher: sidebar (authenticated) and login/signup pages
+- Language switcher: sidebar (authenticated) and login page
 - Selected language is saved in `localStorage` (`taskflow_locale`)
 
 To add or edit translations, update the JSON files under `messages/`. Use `t('key.path')` in components.

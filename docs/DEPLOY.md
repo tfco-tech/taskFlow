@@ -136,6 +136,8 @@ chmod +x scripts/deploy.sh
 docker compose up -d --build
 ```
 
+The Docker image build uses placeholder `DATABASE_URL` / auth secrets only for Next.js compile time. Runtime values come from the root `.env` via Compose.
+
 ### 2.4 Initialize the database (first time only)
 
 ```bash
