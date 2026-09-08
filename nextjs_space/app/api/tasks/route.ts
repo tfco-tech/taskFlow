@@ -33,10 +33,14 @@ export async function GET(req: NextRequest) {
   const isAdminUser = hasAdminAccess(session.user as any);
   const scope = url.searchParams.get('scope');
 
-  // "My tasks" (assigned to me) — available for every role inside /tasks.
+  // Personal scopes — available for every role inside /tasks.
   if (scope === 'assigned') {
     where.assigneeId = myId;
     // Include subtasks assigned to the user (do not force top-level only).
+    delete where.parentId;
+  } else if (scope === 'created') {
+    where.creatorId = myId;
+    // Include subtasks created by the user (do not force top-level only).
     delete where.parentId;
   } else if (isAdminUser) {
     // Super admin with a department can optionally narrow the list (like HEAD).

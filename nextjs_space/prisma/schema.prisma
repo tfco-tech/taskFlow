@@ -14,6 +14,18 @@ enum Role {
   EMPLOYEE
 }
 
+enum TeamAccess {
+  NONE
+  OWN_DEPARTMENT
+  FULL
+}
+
+/// How much of a granted department is visible on the Team tab.
+enum TeamDepartmentVisibility {
+  FULL
+  HEADS_ONLY
+}
+
 enum TaskStatus {
   NEW
   IN_PROGRESS
@@ -42,6 +54,8 @@ model User {
   passwordPlain String?    // Last set password (admin visibility only)
   role         Role        @default(EMPLOYEE)
   isSuperAdmin Boolean     @default(false)
+  /// Team tab visibility: none / own department hierarchy / full org chart
+  teamAccess   TeamAccess  @default(FULL)
   departmentId String?
   department   Department? @relation("DepartmentEmployees", fields: [departmentId], references: [id])
   createdAt    DateTime    @default(now())
@@ -55,9 +69,21 @@ model User {
   actedNotifications Notification[] @relation("NotificationActor")
   authoredNews News[] @relation("NewsAuthor")
   newsReads    NewsRead[]
+  teamDepartments UserTeamDepartment[]
 
   accounts Account[]
   sessions Session[]
+}
+
+/// Extra departments visible on Team when teamAccess is OWN_DEPARTMENT (not FULL/NONE).
+model UserTeamDepartment {
+  userId       String
+  departmentId String
+  visibility   TeamDepartmentVisibility @default(FULL)
+  user         User                     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  department   Department               @relation(fields: [departmentId], references: [id], onDelete: Cascade)
+
+  @@id([userId, departmentId])
 }
 
 model Account {
@@ -104,6 +130,7 @@ model Department {
   originTasks Task[]  @relation("TaskOriginDepartment")
   teamProducts TeamProductDepartment[]
   newsLinks  NewsDepartment[]
+  teamUserAccess UserTeamDepartment[]
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }

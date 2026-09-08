@@ -34,6 +34,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           role: user.role,
           departmentId: user.departmentId,
           isSuperAdmin: user.isSuperAdmin,
+          teamAccess: user.teamAccess,
         };
       },
     }),
@@ -45,6 +46,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         token.role = (user as any).role;
         token.departmentId = (user as any).departmentId;
         token.isSuperAdmin = (user as any).isSuperAdmin ?? false;
+        token.teamAccess = (user as any).teamAccess ?? 'FULL';
       }
       return token;
     },
@@ -54,6 +56,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         (session.user as any).role = token.role as string;
         (session.user as any).departmentId = token.departmentId as string | null;
         (session.user as any).isSuperAdmin = !!token.isSuperAdmin;
+        (session.user as any).teamAccess = (token.teamAccess as string) ?? 'FULL';
       }
       return session;
     },

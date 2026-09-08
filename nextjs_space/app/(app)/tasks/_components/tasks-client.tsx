@@ -73,8 +73,8 @@ export function TasksClient({ user }: TasksClientProps) {
 
   const fetchTasks = useCallback(() => {
     const params = new URLSearchParams();
-    // Keep subtasks for "assigned to me"; otherwise show top-level only.
-    if (scope !== 'assigned') params.set('topLevel', 'true');
+    // Keep subtasks for personal scopes; otherwise show top-level only.
+    if (scope !== 'assigned' && scope !== 'created') params.set('topLevel', 'true');
     if (statusFilter) params.set('status', statusFilter);
     if (priorityFilter) params.set('priority', priorityFilter);
     if (scope) params.set('scope', scope);
@@ -127,12 +127,18 @@ export function TasksClient({ user }: TasksClientProps) {
   const isSuperAdminWithDept = !!user?.isSuperAdmin && !!user?.departmentId && !isPureAdmin;
 
   const myTasksTab = { key: 'assigned', label: t('tasks.scopeAssigned'), hint: t('tasks.scopeAssignedHint') };
+  const createdByMeTab = {
+    key: 'created',
+    label: t('tasks.scopeCreated'),
+    hint: t('tasks.scopeCreatedHint'),
+  };
 
   const headScopeTabs = [
     { key: '', label: t('tasks.scopeAll'), hint: t('tasks.scopeAllHint') },
     { key: 'incoming', label: t('tasks.scopeIncoming'), hint: t('tasks.scopeIncomingHint') },
     { key: 'outgoing', label: t('tasks.scopeOutgoing'), hint: t('tasks.scopeOutgoingHint') },
     myTasksTab,
+    createdByMeTab,
   ];
 
   const superAdminScopeTabs = [
@@ -141,17 +147,19 @@ export function TasksClient({ user }: TasksClientProps) {
     { key: 'incoming', label: t('tasks.scopeIncoming'), hint: t('tasks.scopeIncomingHint') },
     { key: 'outgoing', label: t('tasks.scopeOutgoing'), hint: t('tasks.scopeOutgoingHint') },
     myTasksTab,
+    createdByMeTab,
   ];
 
   const employeeScopeTabs = [
     { key: '', label: t('tasks.scopeAll'), hint: t('tasks.scopeEmployeeAllHint') },
     myTasksTab,
-    { key: 'created', label: t('tasks.scopeCreated'), hint: t('tasks.scopeCreatedHint') },
+    createdByMeTab,
   ];
 
   const adminScopeTabs = [
     { key: '', label: t('tasks.scopeGlobal'), hint: t('tasks.scopeGlobalHint') },
     myTasksTab,
+    createdByMeTab,
   ];
 
   const scopeTabs =

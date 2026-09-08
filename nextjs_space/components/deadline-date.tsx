@@ -8,7 +8,7 @@ type DeadlineDateProps = {
   className?: string;
 };
 
-/** Displays deadline as DD.MM.YYYY */
+/** Displays deadline as DD.MM.YYYY or DD.MM.YYYY HH:mm when time is set */
 export function DeadlineDate({ date, className }: DeadlineDateProps) {
   const text = formatDeadlineDate(date);
   if (!text) return null;

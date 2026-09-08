@@ -37,6 +37,8 @@ export function UsersClient() {
     role: 'EMPLOYEE',
     departmentId: '',
     isSuperAdmin: false,
+    teamAccess: 'FULL',
+    teamDepartments: [] as { departmentId: string; visibility: string }[],
   });
   const [saving, setSaving] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -65,7 +67,20 @@ export function UsersClient() {
   function openCreate() {
     setEditing(null);
     const pwd = generateSecurePassword();
-    setForm({ name: '', login: '', email: '', telegram: '', slackId: '', slackName: '', password: pwd, role: 'EMPLOYEE', departmentId: '', isSuperAdmin: false });
+    setForm({
+      name: '',
+      login: '',
+      email: '',
+      telegram: '',
+      slackId: '',
+      slackName: '',
+      password: pwd,
+      role: 'EMPLOYEE',
+      departmentId: '',
+      isSuperAdmin: false,
+      teamAccess: 'FULL',
+      teamDepartments: [],
+    });
     setShowPassword(true);
     setShowDialog(true);
   }
@@ -83,6 +98,13 @@ export function UsersClient() {
       role: u?.role ?? 'EMPLOYEE',
       departmentId: u?.departmentId ?? '',
       isSuperAdmin: !!u?.isSuperAdmin,
+      teamAccess: u?.teamAccess ?? 'FULL',
+      teamDepartments: Array.isArray(u?.teamDepartments)
+        ? u.teamDepartments.map((g: { departmentId: string; visibility: string }) => ({
+            departmentId: g.departmentId,
+            visibility: g.visibility === 'HEADS_ONLY' ? 'HEADS_ONLY' : 'FULL',
+          }))
+        : [],
     });
     setShowPassword(false);
     setShowDialog(true);
@@ -114,6 +136,11 @@ export function UsersClient() {
         role: form.role,
         departmentId: form.departmentId || null,
         isSuperAdmin: form.isSuperAdmin,
+        teamAccess: form.teamAccess,
+        teamDepartments:
+          form.teamAccess === 'OWN_DEPARTMENT'
+            ? form.teamDepartments.filter((g) => g.departmentId !== form.departmentId)
+            : [],
       };
       if (editing) {
         body.name = form.name;
@@ -298,6 +325,22 @@ export function UsersClient() {
                         </div>
                         <div><span>{t('users.roleLabel')}:</span> {roleLabels[u?.role ?? ''] ?? u?.role ?? ''}</div>
                         <div><span>{t('common.department')}:</span> {u?.department?.name ?? t('common.notSelected')}</div>
+                        <div className="sm:col-span-2">
+                          <span>{t('users.teamAccessLabel')}:</span>{' '}
+                          {u?.teamAccess === 'NONE'
+                            ? t('users.teamAccessNone')
+                            : u?.teamAccess === 'OWN_DEPARTMENT'
+                              ? t('users.teamAccessOwnDepartment')
+                              : t('users.teamAccessFull')}
+                          {u?.teamAccess === 'OWN_DEPARTMENT' &&
+                            Array.isArray(u?.teamDepartments) &&
+                            u.teamDepartments.length > 0 && (
+                              <span className="text-muted-foreground">
+                                {' '}
+                                (+{u.teamDepartments.length})
+                              </span>
+                            )}
+                        </div>
                         {u?.createdAt && (
                           <div className="sm:col-span-2 text-xs">
                             {t('users.createdAt')}: <SafeDate date={u.createdAt} options={{ dateStyle: 'medium', timeStyle: 'short' }} />
@@ -410,6 +453,99 @@ export function UsersClient() {
                   </select>
                 </div>
               </div>
+              <div className="space-y-2">
+                <Label>{t('users.teamAccessLabel')}</Label>
+                <select
+                  className="w-full h-10 rounded-lg border border-input bg-background px-3 text-sm"
+                  value={form.teamAccess}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      teamAccess: e.target.value,
+                      teamDepartments: e.target.value === 'OWN_DEPARTMENT' ? form.teamDepartments : [],
+                    })
+                  }
+                >
+                  <option value="NONE">{t('users.teamAccessNone')}</option>
+                  <option value="OWN_DEPARTMENT">{t('users.teamAccessOwnDepartment')}</option>
+                  <option value="FULL">{t('users.teamAccessFull')}</option>
+                </select>
+                <p className="text-xs text-muted-foreground">{t('users.teamAccessHint')}</p>
+              </div>
+              {form.teamAccess === 'OWN_DEPARTMENT' && (
+                <div className="space-y-2 rounded-lg border border-border p-3">
+                  <div>
+                    <p className="text-sm font-medium">{t('users.teamExtraDepartmentsLabel')}</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">{t('users.teamExtraDepartmentsHint')}</p>
+                  </div>
+                  {form.departmentId && (
+                    <p className="text-xs text-muted-foreground">
+                      {t('users.teamOwnDepartmentIncluded')}
+                    </p>
+                  )}
+                  <div className="max-h-48 space-y-2 overflow-y-auto">
+                    {departments
+                      .filter((d: { id: string }) => d.id !== form.departmentId)
+                      .map((d: { id: string; name: string }) => {
+                        const grant = form.teamDepartments.find((g) => g.departmentId === d.id);
+                        const checked = !!grant;
+                        return (
+                          <div
+                            key={d.id}
+                            className="flex flex-wrap items-center gap-2 rounded-md border border-border/60 px-2 py-1.5"
+                          >
+                            <label className="flex min-w-0 flex-1 items-center gap-2 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={(e) => {
+                                  if (e.target.checked) {
+                                    setForm({
+                                      ...form,
+                                      teamDepartments: [
+                                        ...form.teamDepartments.filter((g) => g.departmentId !== d.id),
+                                        { departmentId: d.id, visibility: 'FULL' },
+                                      ],
+                                    });
+                                  } else {
+                                    setForm({
+                                      ...form,
+                                      teamDepartments: form.teamDepartments.filter(
+                                        (g) => g.departmentId !== d.id,
+                                      ),
+                                    });
+                                  }
+                                }}
+                              />
+                              <span className="truncate text-sm">{d.name}</span>
+                            </label>
+                            <select
+                              className="h-8 rounded-md border border-input bg-background px-2 text-xs disabled:opacity-50"
+                              disabled={!checked}
+                              value={grant?.visibility ?? 'FULL'}
+                              onChange={(e) => {
+                                setForm({
+                                  ...form,
+                                  teamDepartments: form.teamDepartments.map((g) =>
+                                    g.departmentId === d.id
+                                      ? { ...g, visibility: e.target.value }
+                                      : g,
+                                  ),
+                                });
+                              }}
+                            >
+                              <option value="FULL">{t('users.teamDeptVisibilityFull')}</option>
+                              <option value="HEADS_ONLY">{t('users.teamDeptVisibilityHeadsOnly')}</option>
+                            </select>
+                          </div>
+                        );
+                      })}
+                    {departments.filter((d: { id: string }) => d.id !== form.departmentId).length === 0 && (
+                      <p className="text-xs text-muted-foreground">{t('users.teamExtraDepartmentsEmpty')}</p>
+                    )}
+                  </div>
+                </div>
+              )}
               <label className="flex items-start gap-3 rounded-lg border border-border p-3 cursor-pointer">
                 <input
                   type="checkbox"

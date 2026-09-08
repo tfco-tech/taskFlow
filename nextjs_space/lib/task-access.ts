@@ -77,6 +77,9 @@ export function buildHeadTaskListFilter(
   if (scope === 'assigned') {
     return { assigneeId: userId };
   }
+  if (scope === 'created') {
+    return { creatorId: userId };
+  }
   if (scope === 'incoming') {
     return {
       OR: [

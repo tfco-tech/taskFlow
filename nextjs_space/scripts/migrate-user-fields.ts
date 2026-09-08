@@ -87,6 +87,62 @@ async function main() {
     `);
   }
 
+  const teamAccessType = await prisma.$queryRawUnsafe<{ exists: boolean }[]>(`
+    SELECT EXISTS (
+      SELECT 1 FROM pg_type WHERE typname = 'TeamAccess'
+    ) AS "exists"
+  `);
+  if (!teamAccessType[0]?.exists) {
+    console.log('Creating TeamAccess enum...');
+    await prisma.$executeRawUnsafe(`
+      CREATE TYPE "TeamAccess" AS ENUM ('NONE', 'OWN_DEPARTMENT', 'FULL')
+    `);
+  }
+
+  if (!(await columnExists('User', 'teamAccess'))) {
+    console.log('Adding teamAccess column...');
+    await prisma.$executeRawUnsafe(`
+      ALTER TABLE "User"
+      ADD COLUMN "teamAccess" "TeamAccess" NOT NULL DEFAULT 'FULL'
+    `);
+  }
+
+  const teamDeptVisibilityType = await prisma.$queryRawUnsafe<{ exists: boolean }[]>(`
+    SELECT EXISTS (
+      SELECT 1 FROM pg_type WHERE typname = 'TeamDepartmentVisibility'
+    ) AS "exists"
+  `);
+  if (!teamDeptVisibilityType[0]?.exists) {
+    console.log('Creating TeamDepartmentVisibility enum...');
+    await prisma.$executeRawUnsafe(`
+      CREATE TYPE "TeamDepartmentVisibility" AS ENUM ('FULL', 'HEADS_ONLY')
+    `);
+  }
+
+  const teamDeptTable = await prisma.$queryRawUnsafe<{ exists: boolean }[]>(`
+    SELECT EXISTS (
+      SELECT 1
+      FROM information_schema.tables
+      WHERE table_schema = 'public'
+        AND table_name = 'UserTeamDepartment'
+    ) AS "exists"
+  `);
+  if (!teamDeptTable[0]?.exists) {
+    console.log('Creating UserTeamDepartment table...');
+    await prisma.$executeRawUnsafe(`
+      CREATE TABLE "UserTeamDepartment" (
+        "userId" TEXT NOT NULL,
+        "departmentId" TEXT NOT NULL,
+        "visibility" "TeamDepartmentVisibility" NOT NULL DEFAULT 'FULL',
+        CONSTRAINT "UserTeamDepartment_pkey" PRIMARY KEY ("userId","departmentId"),
+        CONSTRAINT "UserTeamDepartment_userId_fkey"
+          FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+        CONSTRAINT "UserTeamDepartment_departmentId_fkey"
+          FOREIGN KEY ("departmentId") REFERENCES "Department"("id") ON DELETE CASCADE ON UPDATE CASCADE
+      )
+    `);
+  }
+
   console.log('User fields migration complete.');
   console.log('Syncing Prisma schema...');
   execSync('npx prisma db push', { stdio: 'inherit', env: process.env });

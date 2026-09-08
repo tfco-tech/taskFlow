@@ -28,6 +28,7 @@ import { ThemeToggle } from '@/components/theme-toggle';
 import { useTranslation } from '@/context/locale-context';
 import { useLiveRefresh } from '@/context/live-updates-context';
 import { hasAdminAccess } from '@/lib/admin-access';
+import { canAccessTeamTab } from '@/lib/team-access';
 
 interface SidebarProps {
   user: {
@@ -37,6 +38,7 @@ interface SidebarProps {
     role: string;
     departmentId: string | null;
     isSuperAdmin?: boolean;
+    teamAccess?: string;
   };
   mobileOpen?: boolean;
   onMobileClose?: () => void;
@@ -84,7 +86,9 @@ export function AppSidebar({ user, mobileOpen = false, onMobileClose }: SidebarP
     { href: '/dashboard', label: t('nav.dashboard'), icon: LayoutDashboard },
     { href: '/tasks', label: t('nav.tasks'), icon: ListTodo },
     { href: '/news', label: t('nav.news'), icon: Newspaper, badge: newsUnread },
-    { href: '/team', label: t('nav.team'), icon: GitBranch },
+    ...(canAccessTeamTab(user)
+      ? [{ href: '/team', label: t('nav.team'), icon: GitBranch }]
+      : []),
     ...(hasAdminAccess(user)
       ? [
           { href: '/products', label: t('nav.products'), icon: LayoutGrid },

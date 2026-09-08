@@ -8,6 +8,15 @@ import { passwordFields } from '@/lib/user-password';
 import { nameFromLogin, normalizeLogin } from '@/lib/user-display-name';
 import { normalizeSlackName } from '@/lib/slack-name';
 import { publishLive } from '@/lib/live-events';
+import { parseTeamAccess, parseTeamDepartmentGrants, type TeamDepartmentGrant } from '@/lib/team-access';
+
+const teamDepartmentsSelect = {
+  select: {
+    departmentId: true,
+    visibility: true,
+    department: { select: { id: true, name: true } },
+  },
+} as const;
 
 const publicUserSelect = {
   id: true,
@@ -19,6 +28,7 @@ const publicUserSelect = {
   slackName: true,
   role: true,
   departmentId: true,
+  teamAccess: true,
   department: { select: { id: true, name: true } },
   createdAt: true,
 } as const;
@@ -28,7 +38,29 @@ const adminUserSelect = {
   passwordPlain: true,
   isSuperAdmin: true,
   updatedAt: true,
+  teamDepartments: teamDepartmentsSelect,
 } as const;
+
+async function syncTeamDepartments(userId: string, grants: TeamDepartmentGrant[]) {
+  if (grants.length > 0) {
+    const ids = grants.map((g) => g.departmentId);
+    const count = await prisma.department.count({ where: { id: { in: ids } } });
+    if (count !== ids.length) {
+      throw new Error('DEPARTMENT_NOT_FOUND');
+    }
+  }
+  await prisma.$transaction(async (tx) => {
+    await tx.userTeamDepartment.deleteMany({ where: { userId } });
+    if (grants.length === 0) return;
+    await tx.userTeamDepartment.createMany({
+      data: grants.map((g) => ({
+        userId,
+        departmentId: g.departmentId,
+        visibility: g.visibility,
+      })),
+    });
+  });
+}
 
 export async function GET() {
   const session = await auth();
@@ -36,15 +68,15 @@ export async function GET() {
 
   const isAdmin = hasAdminAccess(session.user as any);
   try {
-  const users = await prisma.user.findMany({
-    select: isAdmin ? adminUserSelect : publicUserSelect,
-    orderBy: { name: 'asc' },
-  });
-  return NextResponse.json(users);
+    const users = await prisma.user.findMany({
+      select: isAdmin ? adminUserSelect : publicUserSelect,
+      orderBy: { name: 'asc' },
+    });
+    return NextResponse.json(users);
   } catch (e: any) {
     console.error('GET /api/users', e);
     const msg = String(e?.message ?? '');
-    if (msg.includes('Unknown field')) {
+    if (msg.includes('Unknown field') || msg.includes('UserTeamDepartment')) {
       return NextResponse.json(
         { error: 'База не синхронізована. Зупиніть dev-сервер і виконайте: npm run db:migrate' },
         { status: 503 },
@@ -61,49 +93,98 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-  const { login, email, password, telegram, slackId, slackName, role, departmentId, isSuperAdmin } = await req.json();
-  const normalizedLogin = normalizeLogin(login ?? '');
-  const normalizedEmail = String(email ?? '').trim().toLowerCase();
-  const normalizedSlackName = normalizeSlackName(slackName);
+    const body = await req.json();
+    const {
+      login,
+      email,
+      password,
+      telegram,
+      slackId,
+      slackName,
+      role,
+      departmentId,
+      isSuperAdmin,
+      teamAccess,
+      teamDepartments,
+    } = body;
+    const normalizedLogin = normalizeLogin(login ?? '');
+    const normalizedEmail = String(email ?? '').trim().toLowerCase();
+    const normalizedSlackName = normalizeSlackName(slackName);
+    const normalizedTeamAccess = parseTeamAccess(teamAccess) ?? 'FULL';
+    const grants =
+      normalizedTeamAccess === 'OWN_DEPARTMENT'
+        ? (parseTeamDepartmentGrants(teamDepartments) ?? []).filter(
+            (g) => g.departmentId !== (departmentId || null),
+          )
+        : [];
 
-  if (!normalizedLogin || !normalizedEmail || !password || !telegram?.trim() || !slackId?.trim() || !normalizedSlackName) {
-    return NextResponse.json({ error: 'Логін, email, пароль, Telegram, Slack ID та Slack name обовʼязкові' }, { status: 400 });
-  }
+    if (
+      !normalizedLogin ||
+      !normalizedEmail ||
+      !password ||
+      !telegram?.trim() ||
+      !slackId?.trim() ||
+      !normalizedSlackName
+    ) {
+      return NextResponse.json(
+        { error: 'Логін, email, пароль, Telegram, Slack ID та Slack name обовʼязкові' },
+        { status: 400 },
+      );
+    }
+    if (teamDepartments !== undefined && parseTeamDepartmentGrants(teamDepartments) === null) {
+      return NextResponse.json({ error: 'Невірний список доступів до відділів' }, { status: 400 });
+    }
 
-  const [existingLogin, existingEmail] = await Promise.all([
-    prisma.user.findUnique({ where: { login: normalizedLogin } }),
-    prisma.user.findUnique({ where: { email: normalizedEmail } }),
-  ]);
-  if (existingLogin) {
-    return NextResponse.json({ error: 'Користувач з таким логіном вже існує' }, { status: 400 });
-  }
-  if (existingEmail) {
-    return NextResponse.json({ error: 'Користувач з таким email вже існує' }, { status: 400 });
-  }
+    const [existingLogin, existingEmail] = await Promise.all([
+      prisma.user.findUnique({ where: { login: normalizedLogin } }),
+      prisma.user.findUnique({ where: { email: normalizedEmail } }),
+    ]);
+    if (existingLogin) {
+      return NextResponse.json({ error: 'Користувач з таким логіном вже існує' }, { status: 400 });
+    }
+    if (existingEmail) {
+      return NextResponse.json({ error: 'Користувач з таким email вже існує' }, { status: 400 });
+    }
 
-  const user = await prisma.user.create({
-    data: {
-      login: normalizedLogin,
-      email: normalizedEmail,
-      name: nameFromLogin(normalizedLogin),
-      telegram: telegram.trim(),
-      slackId: slackId.trim(),
-      slackName: normalizedSlackName,
-      role: role || 'EMPLOYEE',
-      departmentId: departmentId || null,
-      isSuperAdmin: !!isSuperAdmin,
-      ...passwordFields(password),
-    },
-    select: adminUserSelect,
-  });
-  publishLive({ topic: 'users', actorId: (session.user as any).id });
-  publishLive({ topic: 'org', actorId: (session.user as any).id });
-  publishLive({ topic: 'departments', actorId: (session.user as any).id });
-  return NextResponse.json(user);
+    const user = await prisma.user.create({
+      data: {
+        login: normalizedLogin,
+        email: normalizedEmail,
+        name: nameFromLogin(normalizedLogin),
+        telegram: telegram.trim(),
+        slackId: slackId.trim(),
+        slackName: normalizedSlackName,
+        role: role || 'EMPLOYEE',
+        departmentId: departmentId || null,
+        isSuperAdmin: !!isSuperAdmin,
+        teamAccess: normalizedTeamAccess,
+        ...passwordFields(password),
+      },
+      select: { id: true },
+    });
+
+    try {
+      await syncTeamDepartments(user.id, grants);
+    } catch (err: any) {
+      if (err?.message === 'DEPARTMENT_NOT_FOUND') {
+        await prisma.user.delete({ where: { id: user.id } }).catch(() => undefined);
+        return NextResponse.json({ error: 'Один або кілька відділів не знайдено' }, { status: 400 });
+      }
+      throw err;
+    }
+
+    const created = await prisma.user.findUnique({
+      where: { id: user.id },
+      select: adminUserSelect,
+    });
+    publishLive({ topic: 'users', actorId: (session.user as any).id });
+    publishLive({ topic: 'org', actorId: (session.user as any).id });
+    publishLive({ topic: 'departments', actorId: (session.user as any).id });
+    return NextResponse.json(created);
   } catch (e: any) {
     console.error('POST /api/users', e);
     const msg = String(e?.message ?? '');
-    if (msg.includes('Unknown argument') || msg.includes('Unknown field')) {
+    if (msg.includes('Unknown argument') || msg.includes('Unknown field') || msg.includes('UserTeamDepartment')) {
       return NextResponse.json(
         { error: 'База не синхронізована. Зупиніть dev-сервер і виконайте: npm run db:migrate' },
         { status: 503 },

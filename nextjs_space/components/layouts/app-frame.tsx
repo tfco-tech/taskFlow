@@ -16,6 +16,7 @@ interface AppFrameProps {
     role: string;
     departmentId: string | null;
     isSuperAdmin?: boolean;
+    teamAccess?: string;
   };
   children: React.ReactNode;
 }
