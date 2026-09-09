@@ -38,6 +38,7 @@ export function UsersClient() {
     departmentId: '',
     isSuperAdmin: false,
     teamAccess: 'FULL',
+    teamShowAdmins: false,
     teamDepartments: [] as { departmentId: string; visibility: string }[],
   });
   const [saving, setSaving] = useState(false);
@@ -79,6 +80,7 @@ export function UsersClient() {
       departmentId: '',
       isSuperAdmin: false,
       teamAccess: 'FULL',
+      teamShowAdmins: false,
       teamDepartments: [],
     });
     setShowPassword(true);
@@ -99,6 +101,7 @@ export function UsersClient() {
       departmentId: u?.departmentId ?? '',
       isSuperAdmin: !!u?.isSuperAdmin,
       teamAccess: u?.teamAccess ?? 'FULL',
+      teamShowAdmins: !!u?.teamShowAdmins,
       teamDepartments: Array.isArray(u?.teamDepartments)
         ? u.teamDepartments.map((g: { departmentId: string; visibility: string }) => ({
             departmentId: g.departmentId,
@@ -137,6 +140,7 @@ export function UsersClient() {
         departmentId: form.departmentId || null,
         isSuperAdmin: form.isSuperAdmin,
         teamAccess: form.teamAccess,
+        teamShowAdmins: form.teamAccess === 'OWN_DEPARTMENT' ? form.teamShowAdmins : false,
         teamDepartments:
           form.teamAccess === 'OWN_DEPARTMENT'
             ? form.teamDepartments.filter((g) => g.departmentId !== form.departmentId)
@@ -340,6 +344,12 @@ export function UsersClient() {
                                 (+{u.teamDepartments.length})
                               </span>
                             )}
+                          {u?.teamAccess === 'OWN_DEPARTMENT' && u?.teamShowAdmins && (
+                            <span className="text-muted-foreground">
+                              {' · '}
+                              {t('users.teamShowAdminsShort')}
+                            </span>
+                          )}
                         </div>
                         {u?.createdAt && (
                           <div className="sm:col-span-2 text-xs">
@@ -463,6 +473,7 @@ export function UsersClient() {
                       ...form,
                       teamAccess: e.target.value,
                       teamDepartments: e.target.value === 'OWN_DEPARTMENT' ? form.teamDepartments : [],
+                      teamShowAdmins: e.target.value === 'OWN_DEPARTMENT' ? form.teamShowAdmins : false,
                     })
                   }
                 >
@@ -478,6 +489,18 @@ export function UsersClient() {
                     <p className="text-sm font-medium">{t('users.teamExtraDepartmentsLabel')}</p>
                     <p className="text-xs text-muted-foreground mt-0.5">{t('users.teamExtraDepartmentsHint')}</p>
                   </div>
+                  <label className="flex items-start gap-3 rounded-md border border-border/60 px-2 py-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      className="mt-0.5"
+                      checked={form.teamShowAdmins}
+                      onChange={(e) => setForm({ ...form, teamShowAdmins: e.target.checked })}
+                    />
+                    <div>
+                      <p className="text-sm font-medium">{t('users.teamShowAdminsLabel')}</p>
+                      <p className="text-xs text-muted-foreground mt-0.5">{t('users.teamShowAdminsHint')}</p>
+                    </div>
+                  </label>
                   {form.departmentId && (
                     <p className="text-xs text-muted-foreground">
                       {t('users.teamOwnDepartmentIncluded')}

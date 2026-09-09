@@ -22,6 +22,7 @@ const adminUserSelect = {
   role: true,
   departmentId: true,
   teamAccess: true,
+  teamShowAdmins: true,
   passwordPlain: true,
   isSuperAdmin: true,
   createdAt: true,
@@ -75,6 +76,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     password,
     isSuperAdmin,
     teamAccess,
+    teamShowAdmins,
     teamDepartments,
   } = body;
 
@@ -109,6 +111,18 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     if (data.email) {
       const clash = await prisma.user.findFirst({ where: { email: data.email as string, NOT: { id } } });
       if (clash) return NextResponse.json({ error: 'Користувач з таким email вже існує' }, { status: 400 });
+    }
+
+    const existing = await prisma.user.findUnique({
+      where: { id },
+      select: { teamAccess: true },
+    });
+    const effectiveAccess =
+      (data.teamAccess as string | undefined) ?? existing?.teamAccess ?? 'FULL';
+    if (effectiveAccess !== 'OWN_DEPARTMENT') {
+      data.teamShowAdmins = false;
+    } else if (teamShowAdmins !== undefined) {
+      data.teamShowAdmins = Boolean(teamShowAdmins);
     }
 
     const user = await prisma.user.update({

@@ -56,6 +56,8 @@ model User {
   isSuperAdmin Boolean     @default(false)
   /// Team tab visibility: none / own department hierarchy / full org chart
   teamAccess   TeamAccess  @default(FULL)
+  /// When teamAccess is OWN_DEPARTMENT: show the Administration tier on /team
+  teamShowAdmins Boolean   @default(false)
   departmentId String?
   department   Department? @relation("DepartmentEmployees", fields: [departmentId], references: [id])
   createdAt    DateTime    @default(now())

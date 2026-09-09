@@ -107,6 +107,14 @@ async function main() {
     `);
   }
 
+  if (!(await columnExists('User', 'teamShowAdmins'))) {
+    console.log('Adding teamShowAdmins column...');
+    await prisma.$executeRawUnsafe(`
+      ALTER TABLE "User"
+      ADD COLUMN "teamShowAdmins" BOOLEAN NOT NULL DEFAULT false
+    `);
+  }
+
   const teamDeptVisibilityType = await prisma.$queryRawUnsafe<{ exists: boolean }[]>(`
     SELECT EXISTS (
       SELECT 1 FROM pg_type WHERE typname = 'TeamDepartmentVisibility'

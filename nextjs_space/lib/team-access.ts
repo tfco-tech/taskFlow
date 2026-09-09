@@ -132,8 +132,10 @@ export function buildOrgChartPayload(
   scope: TeamAccessLevel,
   viewerDepartmentId?: string | null,
   grants: TeamDepartmentGrant[] = [],
+  options?: { showAdmins?: boolean },
 ): OrgChartPayload {
   const visibilityByDept = buildDeptVisibilityMap(scope, viewerDepartmentId, grants);
+  const mapAdmins = () => users.filter((u) => u.role === 'ADMIN').map(mapOrgUser);
 
   if (visibilityByDept) {
     const scopedDepartments = departments.filter((d) => visibilityByDept.has(d.id));
@@ -154,10 +156,14 @@ export function buildOrgChartPayload(
         employeeCount: employees.length,
       };
     });
-    return { admins: [], departments: deptNodes, unassigned: [] };
+    return {
+      admins: options?.showAdmins ? mapAdmins() : [],
+      departments: deptNodes,
+      unassigned: [],
+    };
   }
 
-  const admins = users.filter((u) => u.role === 'ADMIN').map(mapOrgUser);
+  const admins = mapAdmins();
 
   const deptNodes = departments.map((dept) => {
     const headUser = dept.headId ? users.find((u) => u.id === dept.headId) : null;

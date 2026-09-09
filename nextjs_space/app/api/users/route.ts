@@ -29,6 +29,7 @@ const publicUserSelect = {
   role: true,
   departmentId: true,
   teamAccess: true,
+  teamShowAdmins: true,
   department: { select: { id: true, name: true } },
   createdAt: true,
 } as const;
@@ -105,12 +106,15 @@ export async function POST(req: NextRequest) {
       departmentId,
       isSuperAdmin,
       teamAccess,
+      teamShowAdmins,
       teamDepartments,
     } = body;
     const normalizedLogin = normalizeLogin(login ?? '');
     const normalizedEmail = String(email ?? '').trim().toLowerCase();
     const normalizedSlackName = normalizeSlackName(slackName);
     const normalizedTeamAccess = parseTeamAccess(teamAccess) ?? 'FULL';
+    const normalizedShowAdmins =
+      normalizedTeamAccess === 'OWN_DEPARTMENT' ? Boolean(teamShowAdmins) : false;
     const grants =
       normalizedTeamAccess === 'OWN_DEPARTMENT'
         ? (parseTeamDepartmentGrants(teamDepartments) ?? []).filter(
@@ -158,6 +162,7 @@ export async function POST(req: NextRequest) {
         departmentId: departmentId || null,
         isSuperAdmin: !!isSuperAdmin,
         teamAccess: normalizedTeamAccess,
+        teamShowAdmins: normalizedShowAdmins,
         ...passwordFields(password),
       },
       select: { id: true },

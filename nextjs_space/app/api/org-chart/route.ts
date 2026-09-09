@@ -31,7 +31,7 @@ export async function GET() {
 
   const scope = resolveTeamAccess(viewer);
 
-  const [users, departments, teamDepartmentRows] = await Promise.all([
+  const [users, departments, viewerPrefs] = await Promise.all([
     prisma.user.findMany({
       select: {
         id: true,
@@ -54,14 +54,17 @@ export async function GET() {
       orderBy: { name: 'asc' },
     }),
     scope === 'OWN_DEPARTMENT' && viewer.id
-      ? prisma.userTeamDepartment.findMany({
-          where: { userId: viewer.id },
-          select: { departmentId: true, visibility: true },
+      ? prisma.user.findUnique({
+          where: { id: viewer.id },
+          select: {
+            teamShowAdmins: true,
+            teamDepartments: { select: { departmentId: true, visibility: true } },
+          },
         })
-      : Promise.resolve([] as { departmentId: string; visibility: string }[]),
+      : Promise.resolve(null),
   ]);
 
-  const grants: TeamDepartmentGrant[] = teamDepartmentRows.map((row) => ({
+  const grants: TeamDepartmentGrant[] = (viewerPrefs?.teamDepartments ?? []).map((row) => ({
     departmentId: row.departmentId,
     visibility: row.visibility as TeamDepartmentVisibilityLevel,
   }));
@@ -72,6 +75,7 @@ export async function GET() {
     scope,
     viewer.departmentId,
     grants,
+    { showAdmins: !!viewerPrefs?.teamShowAdmins },
   );
 
   return NextResponse.json(payload);
