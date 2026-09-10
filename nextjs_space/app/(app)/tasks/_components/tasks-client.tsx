@@ -36,6 +36,8 @@ export function TasksClient({ user }: TasksClientProps) {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [priorityFilter, setPriorityFilter] = useState('');
+  const [assigneeFilter, setAssigneeFilter] = useState('');
+  const [assignees, setAssignees] = useState<{ id: string; name: string; departmentId?: string | null }[]>([]);
   const [scope, setScope] = useState(() => searchParams.get('scope') ?? '');
   const [showCreate, setShowCreate] = useState(false);
   const [view, setView] = useState<'list' | 'kanban'>('list');
@@ -51,6 +53,33 @@ export function TasksClient({ user }: TasksClientProps) {
     const saved = typeof window !== 'undefined' ? localStorage.getItem('taskflow_tasks_view') : null;
     if (saved === 'list' || saved === 'kanban') setView(saved);
   }, []);
+
+  useEffect(() => {
+    fetch('/api/users')
+      .then((r) => r.json())
+      .then((data) => {
+        const list = Array.isArray(data) ? data : [];
+        const isAdmin = hasAdminAccess(user);
+        const options = list
+          .filter((u: { id?: string; role?: string; departmentId?: string | null }) => {
+            if (!u?.id) return false;
+            if (isAdmin) return true;
+            if (user?.role === 'HEAD') return u.departmentId === user.departmentId;
+            // EMPLOYEE: own department colleagues (and self)
+            return !!user?.departmentId && u.departmentId === user.departmentId;
+          })
+          .map((u: { id: string; name: string; departmentId?: string | null }) => ({
+            id: u.id,
+            name: u.name,
+            departmentId: u.departmentId ?? null,
+          }))
+          .sort((a: { name: string }, b: { name: string }) =>
+            a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }),
+          );
+        setAssignees(options);
+      })
+      .catch(console.error);
+  }, [user]);
 
   useEffect(() => {
     const fromUrl = searchParams.get('scope') ?? '';
@@ -77,6 +106,8 @@ export function TasksClient({ user }: TasksClientProps) {
     if (scope !== 'assigned' && scope !== 'created') params.set('topLevel', 'true');
     if (statusFilter) params.set('status', statusFilter);
     if (priorityFilter) params.set('priority', priorityFilter);
+    // "My tasks" already means assignee = me; skip extra assignee filter.
+    if (assigneeFilter && scope !== 'assigned') params.set('assigneeId', assigneeFilter);
     if (scope) params.set('scope', scope);
     setLoading(true);
     fetch(`/api/tasks?${params}`)
@@ -84,7 +115,7 @@ export function TasksClient({ user }: TasksClientProps) {
       .then((data) => setTasks(Array.isArray(data) ? data : []))
       .catch(console.error)
       .finally(() => setLoading(false));
-  }, [statusFilter, priorityFilter, scope]);
+  }, [statusFilter, priorityFilter, assigneeFilter, scope]);
 
   useEffect(() => { fetchTasks(); }, [fetchTasks]);
 
@@ -121,7 +152,7 @@ export function TasksClient({ user }: TasksClientProps) {
   );
 
   const canCreate = user?.role === 'ADMIN' || user?.role === 'HEAD' || user?.role === 'EMPLOYEE';
-  const hasFilters = !!(search || statusFilter || priorityFilter || scope);
+  const hasFilters = !!(search || statusFilter || priorityFilter || assigneeFilter || scope);
   const isAdminUser = hasAdminAccess(user);
   const isPureAdmin = user?.role === 'ADMIN';
   const isSuperAdminWithDept = !!user?.isSuperAdmin && !!user?.departmentId && !isPureAdmin;
@@ -235,6 +266,20 @@ export function TasksClient({ user }: TasksClientProps) {
           <option value="">{t('tasks.allPriorities')}</option>
           {(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'] as const).map((k) => (
             <option key={k} value={k}>{t(`priority.${k}`)}</option>
+          ))}
+        </select>
+        <select
+          className="h-10 max-w-[220px] rounded-lg border border-input bg-background px-3 text-sm disabled:cursor-not-allowed disabled:opacity-60"
+          value={scope === 'assigned' ? '' : assigneeFilter}
+          disabled={scope === 'assigned'}
+          title={scope === 'assigned' ? t('tasks.assigneeFilterDisabledHint') : undefined}
+          onChange={(e) => setAssigneeFilter(e.target.value)}
+        >
+          <option value="">{t('tasks.allAssignees')}</option>
+          {assignees.map((u) => (
+            <option key={u.id} value={u.id}>
+              {u.name}
+            </option>
           ))}
         </select>
         <div className="flex items-center rounded-lg border border-input bg-background p-0.5">

@@ -190,6 +190,8 @@
     "searchPlaceholder": "Search tasks...",
     "allStatuses": "All statuses",
     "allPriorities": "All priorities",
+    "allAssignees": "All assignees",
+    "assigneeFilterDisabledHint": "On My tasks the assignee is already you.",
     "viewList": "List",
     "viewListTip": "Show tasks as a list",
     "viewKanban": "Kanban",

@@ -190,6 +190,8 @@
     "searchPlaceholder": "Поиск задач...",
     "allStatuses": "Все статусы",
     "allPriorities": "Все приоритеты",
+    "allAssignees": "Все исполнители",
+    "assigneeFilterDisabledHint": "На вкладке «Мои задачи» исполнитель уже вы.",
     "viewList": "Список",
     "viewListTip": "Показать задачи списком",
     "viewKanban": "Канбан",
