@@ -1,3 +1,6 @@
+/** App display timezone — Ukraine (GMT+2 / GMT+3 with DST). */
+export const APP_TIME_ZONE = 'Europe/Kyiv';
+
 /** True when deadline was stored as date-only (UTC midnight). */
 export function isDeadlineDateOnly(date: Date): boolean {
   return (
@@ -8,9 +11,102 @@ export function isDeadlineDateOnly(date: Date): boolean {
   );
 }
 
+type ZonedParts = {
+  year: number;
+  month: number; // 0-based
+  day: number;
+  hours: number;
+  minutes: number;
+};
+
+/** Calendar / clock parts of an instant in the given IANA timezone. */
+export function getZonedParts(
+  date: Date,
+  timeZone: string = APP_TIME_ZONE,
+): ZonedParts {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(date);
+
+  const get = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((p) => p.type === type)?.value ?? '0';
+
+  let hours = Number(get('hour'));
+  if (hours === 24) hours = 0;
+
+  return {
+    year: Number(get('year')),
+    month: Number(get('month')) - 1,
+    day: Number(get('day')),
+    hours,
+    minutes: Number(get('minute')),
+  };
+}
+
 /**
- * Deadline display: DD.MM.YYYY, or DD.MM.YYYY HH:mm when a time was set.
- * Date-only values are UTC midnight; timed values use the local timezone.
+ * Build a UTC Date that represents the given wall-clock time in `timeZone`
+ * (e.g. 14.09.2026 09:08 in Europe/Kyiv).
+ */
+export function zonedTimeToUtc(
+  year: number,
+  monthIndex: number,
+  day: number,
+  hours: number,
+  minutes: number,
+  timeZone: string = APP_TIME_ZONE,
+): Date {
+  let ms = Date.UTC(year, monthIndex, day, hours, minutes, 0, 0);
+  for (let i = 0; i < 3; i++) {
+    const d = new Date(ms);
+    const p = getZonedParts(d, timeZone);
+    const asUtc = Date.UTC(p.year, p.month, p.day, p.hours, p.minutes);
+    const want = Date.UTC(year, monthIndex, day, hours, minutes);
+    ms += want - asUtc;
+  }
+  return new Date(ms);
+}
+
+/**
+ * Display timestamps: DD/MM/YY, h:mm AM/PM in Europe/Kyiv.
+ * Example: 14/09/26, 9:08 AM
+ */
+export function formatDateTime(date: Date | string | number | null | undefined): string {
+  if (date == null || date === '') return '';
+  const d = date instanceof Date ? date : new Date(date);
+  if (Number.isNaN(d.getTime())) return '';
+
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: APP_TIME_ZONE,
+    day: '2-digit',
+    month: '2-digit',
+    year: '2-digit',
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+  }).formatToParts(d);
+
+  const get = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((p) => p.type === type)?.value ?? '';
+
+  const day = get('day');
+  const month = get('month');
+  const year = get('year');
+  const hour = get('hour');
+  const minute = get('minute');
+  const dayPeriod = (get('dayPeriod') || '').toUpperCase();
+
+  return `${day}/${month}/${year}, ${hour}:${minute} ${dayPeriod}`.trim();
+}
+
+/**
+ * Deadline display: DD.MM.YYYY, or DD.MM.YYYY HH:mm (24h) in Europe/Kyiv when a time was set.
+ * Date-only values are UTC midnight calendar dates.
  */
 export function formatDeadlineDate(date: Date | string | number | null | undefined): string {
   if (date == null || date === '') return '';
@@ -23,24 +119,12 @@ export function formatDeadlineDate(date: Date | string | number | null | undefin
     return `${day}.${month}.${d.getUTCFullYear()}`;
   }
 
-  const day = String(d.getDate()).padStart(2, '0');
-  const month = String(d.getMonth() + 1).padStart(2, '0');
-  const hours = String(d.getHours()).padStart(2, '0');
-  const minutes = String(d.getMinutes()).padStart(2, '0');
-  return `${day}.${month}.${d.getFullYear()} ${hours}:${minutes}`;
-}
-
-/** Created-at display: DD.MM.YYYY HH:mm (same date style as deadline, plus time). */
-export function formatDateTime(date: Date | string | number | null | undefined): string {
-  if (date == null || date === '') return '';
-  const d = date instanceof Date ? date : new Date(date);
-  if (Number.isNaN(d.getTime())) return '';
-  const day = String(d.getDate()).padStart(2, '0');
-  const month = String(d.getMonth() + 1).padStart(2, '0');
-  const year = d.getFullYear();
-  const hours = String(d.getHours()).padStart(2, '0');
-  const minutes = String(d.getMinutes()).padStart(2, '0');
-  return `${day}.${month}.${year} ${hours}:${minutes}`;
+  const p = getZonedParts(d);
+  const day = String(p.day).padStart(2, '0');
+  const month = String(p.month + 1).padStart(2, '0');
+  const hours = String(p.hours).padStart(2, '0');
+  const minutes = String(p.minutes).padStart(2, '0');
+  return `${day}.${month}.${p.year} ${hours}:${minutes}`;
 }
 
 function isValidYmd(year: number, month: number, day: number): boolean {
@@ -54,7 +138,7 @@ function isValidYmd(year: number, month: number, day: number): boolean {
 /**
  * Parse user input:
  * - 15.09.2026 / 15/09/2026 → UTC midnight (date only)
- * - 15.09.2026 14:30 → local datetime
+ * - 15.09.2026 14:30 → Europe/Kyiv wall clock
  */
 export function parseDeadlineInput(value: string): Date | null {
   const trimmed = value.trim();
@@ -69,17 +153,7 @@ export function parseDeadlineInput(value: string): Date | null {
     const minutes = Number(withTime[5]);
     if (!isValidYmd(year, month, day)) return null;
     if (hours < 0 || hours > 23 || minutes < 0 || minutes > 59) return null;
-    const d = new Date(year, month - 1, day, hours, minutes, 0, 0);
-    if (
-      d.getFullYear() !== year ||
-      d.getMonth() !== month - 1 ||
-      d.getDate() !== day ||
-      d.getHours() !== hours ||
-      d.getMinutes() !== minutes
-    ) {
-      return null;
-    }
-    return d;
+    return zonedTimeToUtc(year, month - 1, day, hours, minutes);
   }
 
   const dateOnly = /^(\d{1,2})[./](\d{1,2})[./](\d{4})$/.exec(trimmed);
@@ -104,7 +178,7 @@ export function deadlineApiToInputValue(iso: string | Date | null | undefined): 
   return formatDeadlineDate(iso);
 }
 
-/** Local calendar day parts from a deadline input string. */
+/** Europe/Kyiv calendar day parts from a deadline input string. */
 export function deadlineValueToLocalParts(value: string): {
   year: number;
   month: number;
@@ -123,16 +197,17 @@ export function deadlineValueToLocalParts(value: string): {
       minutes: null,
     };
   }
+  const p = getZonedParts(parsed);
   return {
-    year: parsed.getFullYear(),
-    month: parsed.getMonth(),
-    day: parsed.getDate(),
-    hours: parsed.getHours(),
-    minutes: parsed.getMinutes(),
+    year: p.year,
+    month: p.month,
+    day: p.day,
+    hours: p.hours,
+    minutes: p.minutes,
   };
 }
 
-/** Build DD.MM.YYYY or DD.MM.YYYY HH:mm from local calendar parts. */
+/** Build DD.MM.YYYY or DD.MM.YYYY HH:mm from calendar parts (Europe/Kyiv wall clock). */
 export function composeDeadlineInputValue(
   year: number,
   monthIndex: number,

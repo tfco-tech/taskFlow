@@ -158,7 +158,7 @@ Detailed access rules (visibility, filters, permissions, cross-department flow):
 - Brand mark in UI: **silence | TaskFlow** (sidebar, login).
 - **No public self-registration** — `/signup` redirects to login; `POST /api/signup` returns 403. New users are created only by **ADMIN / super admin** in the Users panel (`POST /api/users`).
 - **Live updates (SSE)** — `/api/live` pushes events so notifications, task lists, task details, dashboard stats, users, departments, org chart, products, and news refresh online without reloading the page (also refreshes on window focus).
-- **Deadline** — displayed as `DD.MM.YYYY`, or `DD.MM.YYYY HH:mm` when a time is set. Entry uses a **calendar picker** (`DeadlineInput`: month/year dropdowns, day grid, quick presets, **optional hour/minute** selects with 15-minute steps, clear). Date-only values stay UTC midnight; timed values use local time. Helpers in `lib/date-format.ts` and `DeadlineDate`. **Creation time** (`DD.MM.YYYY HH:mm`) is available in the expandable card details and on the open task detail sidebar.
+- **Deadline** — displayed as `DD.MM.YYYY`, or `DD.MM.YYYY HH:mm` when a time is set (Europe/Kyiv). Entry uses a **calendar picker** (`DeadlineInput`: month/year dropdowns, day grid, quick presets, **optional hour/minute** selects with 15-minute steps, clear). Date-only values stay UTC midnight; timed values are stored from **Europe/Kyiv** wall clock. Helpers in `lib/date-format.ts` and `DeadlineDate`. **Creation / activity times** use `DD/MM/YY, h:mm AM/PM` in **Europe/Kyiv (GMT+3 with DST)** via `formatDateTime` / `SafeDate` (e.g. `14/09/26, 9:08 AM`).
 - REST API under `/api/` (mobile-ready)
 
 ## Internationalization (i18n)

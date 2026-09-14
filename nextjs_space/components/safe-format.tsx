@@ -1,19 +1,18 @@
 'use client'
 
 import { useMounted } from '@/components/client-only'
+import { APP_TIME_ZONE, formatDateTime } from '@/lib/date-format'
 
 /**
  * Hydration-safe date/number formatting.
  *
- * Locale APIs (`toLocaleDateString`, `Intl.*`) default to the runtime's locale and
- * timezone, which differ between server (UTC) and browser — a classic hydration
- * mismatch. These components format with an explicit locale + timeZone so SSR and
- * client render identical text. Set `localize` to re-render in the visitor's own
- * locale/timezone after mount (safe: wrapped in suppressHydrationWarning).
+ * Dates/times use Europe/Kyiv (GMT+3 with DST) so SSR (UTC servers) and the
+ * browser show the same clock. Prefer `formatDateTime` for the app-standard
+ * `DD/MM/YY, h:mm AM/PM` string.
  */
 
-const DEFAULT_LOCALE = 'en-US'
-const DEFAULT_TIME_ZONE = 'UTC'
+const DEFAULT_LOCALE = 'en-GB'
+const DEFAULT_TIME_ZONE = APP_TIME_ZONE
 
 type SafeDateProps = {
   date: Date | string | number
@@ -26,13 +25,26 @@ type SafeDateProps = {
 export function SafeDate({ date, options, locale = DEFAULT_LOCALE, localize = false, className }: SafeDateProps) {
   const mounted = useMounted()
   const d = date instanceof Date ? date : new Date(date)
+
+  // App-standard datetime: 14/09/26, 9:08 AM in Europe/Kyiv
+  if (options?.timeStyle && !localize) {
+    return (
+      <span suppressHydrationWarning className={className}>
+        {formatDateTime(d)}
+      </span>
+    )
+  }
+
   const useLocal = localize && mounted
-  // toLocaleDateString throws on timeStyle (and toLocaleTimeString on dateStyle),
-  // so date+time option mixes render via toLocaleString.
-  const text = (options?.timeStyle ? d.toLocaleString : d.toLocaleDateString).call(d, useLocal ? undefined : locale, {
-    timeZone: useLocal ? undefined : DEFAULT_TIME_ZONE,
-    ...options,
-  })
+  const text = (options?.timeStyle ? d.toLocaleString : d.toLocaleDateString).call(
+    d,
+    useLocal ? undefined : locale,
+    {
+      timeZone: useLocal ? undefined : DEFAULT_TIME_ZONE,
+      ...(options?.timeStyle ? { hour12: true } : {}),
+      ...options,
+    },
+  )
   return (
     <span suppressHydrationWarning className={className}>
       {text}
@@ -44,10 +56,15 @@ export function SafeTime({ date, options, locale = DEFAULT_LOCALE, localize = fa
   const mounted = useMounted()
   const d = date instanceof Date ? date : new Date(date)
   const useLocal = localize && mounted
-  const text = (options?.dateStyle ? d.toLocaleString : d.toLocaleTimeString).call(d, useLocal ? undefined : locale, {
-    timeZone: useLocal ? undefined : DEFAULT_TIME_ZONE,
-    ...options,
-  })
+  const text = (options?.dateStyle ? d.toLocaleString : d.toLocaleTimeString).call(
+    d,
+    useLocal ? undefined : locale,
+    {
+      timeZone: useLocal ? undefined : DEFAULT_TIME_ZONE,
+      hour12: true,
+      ...options,
+    },
+  )
   return (
     <span suppressHydrationWarning className={className}>
       {text}
