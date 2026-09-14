@@ -33,6 +33,7 @@ enum TaskStatus {
   DONE
   REJECTED
   PROBLEM
+  TODO
 }
 
 enum Priority {

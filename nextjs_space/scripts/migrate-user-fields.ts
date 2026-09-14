@@ -151,6 +151,19 @@ async function main() {
     `);
   }
 
+  const todoEnumValue = await prisma.$queryRawUnsafe<{ exists: boolean }[]>(`
+    SELECT EXISTS (
+      SELECT 1
+      FROM pg_enum e
+      JOIN pg_type t ON t.oid = e.enumtypid
+      WHERE t.typname = 'TaskStatus' AND e.enumlabel = 'TODO'
+    ) AS "exists"
+  `);
+  if (!todoEnumValue[0]?.exists) {
+    console.log('Adding TaskStatus.TODO enum value...');
+    await prisma.$executeRawUnsafe(`ALTER TYPE "TaskStatus" ADD VALUE 'TODO'`);
+  }
+
   console.log('User fields migration complete.');
   console.log('Syncing Prisma schema...');
   execSync('npx prisma db push', { stdio: 'inherit', env: process.env });

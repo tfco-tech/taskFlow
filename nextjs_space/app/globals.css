@@ -102,6 +102,7 @@
     --chart-5: 0 72% 52%;
 
     /* Status / priority semantic tints */
+    --status-todo: 221 70% 42%;
     --status-new: 214 80% 48%;
     --status-progress: 36 90% 46%;
     --status-review: 199 75% 42%;
@@ -178,6 +179,7 @@
     --chart-4: 199 75% 55%;
     --chart-5: 0 68% 55%;
 
+    --status-todo: 221 65% 58%;
     --status-new: 214 80% 62%;
     --status-progress: 36 85% 58%;
     --status-review: 199 75% 58%;

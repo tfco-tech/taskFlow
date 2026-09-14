@@ -32,7 +32,8 @@ import { useLiveRefresh } from '@/context/live-updates-context';
 import { Button } from '@/components/ui/button';
 
 const STATUS_ICONS: Record<string, React.ComponentType<{ className?: string; style?: React.CSSProperties }>> = {
-  NEW: ListTodo,
+  TODO: ListTodo,
+  NEW: Layers,
   IN_PROGRESS: PlayCircle,
   REVIEW: Search,
   DONE: CheckCircle2,

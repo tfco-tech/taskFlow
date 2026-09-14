@@ -105,6 +105,7 @@ const config: Config = {
           '5': 'hsl(var(--chart-5))',
         },
         status: {
+          todo: 'hsl(var(--status-todo))',
           new: 'hsl(var(--status-new))',
           progress: 'hsl(var(--status-progress))',
           review: 'hsl(var(--status-review))',

@@ -92,6 +92,7 @@
     "loginLink": "Sign in"
   },
   "status": {
+    "TODO": "To Do",
     "NEW": "New",
     "IN_PROGRESS": "In Progress",
     "REVIEW": "In Review",
@@ -100,6 +101,7 @@
     "PROBLEM": "Problem"
   },
   "statusDesc": {
+    "TODO": "Parked / backlog outside the main flow until picked up.",
     "NEW": "Task created, work not started yet.",
     "IN_PROGRESS": "Assignee is working on the task right now.",
     "REVIEW": "Work completed and sent to manager for review.",
@@ -205,6 +207,9 @@
     "kanbanDragHint": "Drag a card to another column to change its status.",
     "kanbanDropHere": "Release to move here",
     "kanbanNoTasks": "No tasks",
+    "kanbanCollapseDone": "Collapse done",
+    "kanbanExpandDone": "Expand done",
+    "kanbanDoneCollapsedHint": "Cards are collapsed so they don’t distract. Click to expand.",
     "statusChanged": "Status changed: {status}",
     "statusChangeFailed": "Failed to change status",
     "create": {

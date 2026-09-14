@@ -24,7 +24,7 @@ export async function GET() {
     ];
   }
 
-  const statuses = ['NEW', 'IN_PROGRESS', 'REVIEW', 'DONE', 'REJECTED', 'PROBLEM'] as const;
+  const statuses = ['TODO', 'NEW', 'IN_PROGRESS', 'REVIEW', 'DONE', 'REJECTED', 'PROBLEM'] as const;
   const counts: Record<string, number> = {};
   for (const s of statuses) {
     counts[s] = await prisma.task.count({ where: { ...where, status: s } });

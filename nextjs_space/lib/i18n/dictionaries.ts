@@ -10,7 +10,7 @@ export function getDictionary(locale: Locale): Messages {
   return dictionaries[locale] ?? dictionaries.ua;
 }
 
-export const STATUS_KEYS = ['NEW', 'IN_PROGRESS', 'REVIEW', 'DONE', 'REJECTED', 'PROBLEM'] as const;
+export const STATUS_KEYS = ['TODO', 'NEW', 'IN_PROGRESS', 'REVIEW', 'DONE', 'REJECTED', 'PROBLEM'] as const;
 export const PRIORITY_KEYS = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'] as const;
 export const ROLE_KEYS = ['ADMIN', 'HEAD', 'EMPLOYEE'] as const;
 

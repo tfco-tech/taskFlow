@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input';
 import { FadeIn, Stagger, StaggerItem } from '@/components/ui/animate';
 import { Skeleton } from '@/components/ui/skeleton';
 import { PageHeader } from '@/components/layouts/page-header';
-import { Plus, Search, ListTodo, LayoutList, KanbanSquare } from 'lucide-react';
+import { Plus, Search, ListTodo, LayoutList, KanbanSquare, ChevronLeft, ChevronRight } from 'lucide-react';
 import { STATUS_KEYS } from '@/lib/i18n/dictionaries';
 import { cn } from '@/lib/utils';
 import { CreateTaskDialog } from './create-task-dialog';
@@ -19,12 +19,15 @@ import { toast } from 'sonner';
 import { useTranslation } from '@/context/locale-context';
 import { hasAdminAccess } from '@/lib/admin-access';
 import { useLiveRefresh } from '@/context/live-updates-context';
+import { PRIORITY_DOT } from '@/lib/constants';
+import Link from 'next/link';
 
 interface TasksClientProps {
   user: { id: string; role: string; departmentId: string | null; isSuperAdmin?: boolean };
 }
 
-const KANBAN_STATUS_KEYS = ['NEW', 'IN_PROGRESS', 'REVIEW', 'DONE', 'PROBLEM', 'REJECTED'] as const;
+const KANBAN_STATUS_KEYS = ['TODO', 'NEW', 'IN_PROGRESS', 'REVIEW', 'DONE', 'PROBLEM', 'REJECTED'] as const;
+const DONE_COLLAPSED_KEY = 'taskflow_kanban_done_collapsed';
 
 export function TasksClient({ user }: TasksClientProps) {
   const { t, statusLabels } = useTranslation();
@@ -43,6 +46,7 @@ export function TasksClient({ user }: TasksClientProps) {
   const [view, setView] = useState<'list' | 'kanban'>('list');
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [dragOverCol, setDragOverCol] = useState<string | null>(null);
+  const [doneCollapsed, setDoneCollapsed] = useState(true);
 
   const kanbanColumns = useMemo(
     () => KANBAN_STATUS_KEYS.map((key) => ({ key, label: statusLabels[key] ?? key })),
@@ -52,7 +56,25 @@ export function TasksClient({ user }: TasksClientProps) {
   useEffect(() => {
     const saved = typeof window !== 'undefined' ? localStorage.getItem('taskflow_tasks_view') : null;
     if (saved === 'list' || saved === 'kanban') setView(saved);
+    try {
+      const donePref = localStorage.getItem(DONE_COLLAPSED_KEY);
+      // Default collapsed when key is missing.
+      if (donePref === '0' || donePref === 'false') setDoneCollapsed(false);
+      else setDoneCollapsed(true);
+    } catch {
+      setDoneCollapsed(true);
+    }
   }, []);
+
+  function toggleDoneCollapsed() {
+    setDoneCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(DONE_COLLAPSED_KEY, next ? '1' : '0');
+      } catch {}
+      return next;
+    });
+  }
 
   useEffect(() => {
     fetch('/api/users')
@@ -356,11 +378,68 @@ export function TasksClient({ user }: TasksClientProps) {
             {kanbanColumns.map((col) => {
               const colTasks = filtered.filter((t: any) => (t?.status ?? '') === col.key);
               const isOver = dragOverCol === col.key;
+              const isDoneCol = col.key === 'DONE';
+              const collapsed = isDoneCol && doneCollapsed;
+
               return (
-                <div key={col.key} className="flex-shrink-0 w-72">
-                  <div className="flex items-center justify-between mb-3 px-1">
-                    <span className="text-sm font-semibold">{col.label}</span>
-                    <span className="text-xs text-muted-foreground bg-muted rounded-full px-2 py-0.5">{colTasks.length}</span>
+                <div
+                  key={col.key}
+                  className={cn(
+                    'flex-shrink-0 transition-[width] duration-200',
+                    collapsed ? 'w-14' : 'w-72',
+                  )}
+                >
+                  <div className={cn('mb-3 flex items-center gap-1 px-1', collapsed ? 'flex-col gap-2' : 'justify-between')}>
+                    {collapsed ? (
+                      <>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <button
+                              type="button"
+                              onClick={toggleDoneCollapsed}
+                              className="flex flex-col items-center gap-2 rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                              aria-label={t('tasks.kanbanExpandDone')}
+                              title={t('tasks.kanbanDoneCollapsedHint')}
+                            >
+                              <ChevronRight className="h-4 w-4" />
+                              <span className="text-xs font-semibold [writing-mode:vertical-rl] rotate-180">
+                                {col.label}
+                              </span>
+                              <span className="text-[10px] tabular-nums text-muted-foreground bg-muted rounded-full px-1.5 py-0.5">
+                                {colTasks.length}
+                              </span>
+                            </button>
+                          </TooltipTrigger>
+                          <TooltipContent side="right" className="max-w-xs text-xs">
+                            {t('tasks.kanbanDoneCollapsedHint')}
+                          </TooltipContent>
+                        </Tooltip>
+                      </>
+                    ) : (
+                      <>
+                        <span className="text-sm font-semibold">{col.label}</span>
+                        <div className="flex items-center gap-1">
+                          <span className="text-xs text-muted-foreground bg-muted rounded-full px-2 py-0.5">
+                            {colTasks.length}
+                          </span>
+                          {isDoneCol && (
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <button
+                                  type="button"
+                                  onClick={toggleDoneCollapsed}
+                                  className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                                  aria-label={t('tasks.kanbanCollapseDone')}
+                                >
+                                  <ChevronLeft className="h-4 w-4" />
+                                </button>
+                              </TooltipTrigger>
+                              <TooltipContent side="bottom">{t('tasks.kanbanCollapseDone')}</TooltipContent>
+                            </Tooltip>
+                          )}
+                        </div>
+                      </>
+                    )}
                   </div>
                   <div
                     onDragOver={(e) => {
@@ -382,14 +461,55 @@ export function TasksClient({ user }: TasksClientProps) {
                       if (id) moveTask(id, col.key);
                     }}
                     className={cn(
-                      'space-y-3 min-h-[120px] rounded-lg p-2 transition-colors',
-                      isOver ? 'bg-primary/10 ring-2 ring-primary/40' : 'bg-muted/30'
+                      'min-h-[120px] rounded-lg p-2 transition-colors',
+                      collapsed ? 'space-y-1.5' : 'space-y-3',
+                      isOver ? 'bg-primary/10 ring-2 ring-primary/40' : 'bg-muted/30',
                     )}
                   >
                     {colTasks.length === 0 ? (
-                      <p className="text-xs text-muted-foreground text-center py-6">
-                        {isOver ? t('tasks.kanbanDropHere') : t('tasks.kanbanNoTasks')}
+                      <p className={cn('text-xs text-muted-foreground text-center', collapsed ? 'py-2 px-0.5 break-all' : 'py-6')}>
+                        {isOver ? t('tasks.kanbanDropHere') : collapsed ? '—' : t('tasks.kanbanNoTasks')}
                       </p>
+                    ) : collapsed ? (
+                      colTasks.map((task: any) => (
+                        <Tooltip key={task?.id}>
+                          <TooltipTrigger asChild>
+                            <Link
+                              href={`/tasks/${task?.id}`}
+                              className={cn(
+                                'flex h-7 w-full items-center justify-center rounded-md border border-border/60 bg-card',
+                                draggingId === task?.id && 'opacity-40',
+                              )}
+                              draggable={canDragTask(task)}
+                              onDragStart={(e) => {
+                                if (!canDragTask(task)) {
+                                  e.preventDefault();
+                                  return;
+                                }
+                                e.dataTransfer.effectAllowed = 'move';
+                                e.dataTransfer.setData('text/plain', task?.id ?? '');
+                                setDraggingId(task?.id ?? null);
+                              }}
+                              onDragEnd={() => {
+                                setDraggingId(null);
+                                setDragOverCol(null);
+                              }}
+                            >
+                              <span
+                                className={cn(
+                                  'h-2 w-2 rounded-full',
+                                  PRIORITY_DOT[task?.priority ?? 'MEDIUM'] ?? PRIORITY_DOT.MEDIUM,
+                                )}
+                                aria-hidden
+                              />
+                              <span className="sr-only">{task?.title}</span>
+                            </Link>
+                          </TooltipTrigger>
+                          <TooltipContent side="right" className="max-w-xs text-xs">
+                            {task?.title}
+                          </TooltipContent>
+                        </Tooltip>
+                      ))
                     ) : (
                       colTasks.map((task: any) => (
                         <div key={task?.id} className={cn('transition-opacity', draggingId === task?.id && 'opacity-40')}>

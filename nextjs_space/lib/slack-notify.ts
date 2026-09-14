@@ -4,6 +4,7 @@ import type { NotificationType } from '@/lib/notifications';
 import { formatTaskNumber, formatTaskRef } from '@/lib/task-ref';
 
 const STATUS_EN: Record<string, string> = {
+  TODO: 'To do',
   NEW: 'New',
   IN_PROGRESS: 'In progress',
   REVIEW: 'In review',
