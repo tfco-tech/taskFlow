@@ -1,5 +1,3 @@
-import { prisma } from '@/lib/prisma';
-
 /** Match @login tokens (letters, digits, . _ -). */
 const MENTION_RE = /(?:^|[\s([{])@([a-zA-Z0-9._-]+)/g;
 
@@ -16,26 +14,13 @@ export function extractMentionLogins(text: string): string[] {
   return [...found];
 }
 
-/** Resolve @logins to user ids (missing logins are ignored). */
-export async function resolveMentionUserIds(text: string, excludeUserId?: string): Promise<string[]> {
-  const logins = extractMentionLogins(text);
-  if (logins.length === 0) return [];
-
-  const users = await prisma.user.findMany({
-    where: { login: { in: logins, mode: 'insensitive' } },
-    select: { id: true },
-  });
-
-  return users.map((u) => u.id).filter((id) => id !== excludeUserId);
-}
-
 export type MentionUserOption = {
   id: string;
   login: string;
   name: string;
 };
 
-/** Split text into plain / mention segments for rendering. */
+/** Split text into plain / mention segments for rendering (client-safe). */
 export function splitMentionSegments(text: string): { type: 'text' | 'mention'; value: string }[] {
   if (!text) return [];
   const segments: { type: 'text' | 'mention'; value: string }[] = [];

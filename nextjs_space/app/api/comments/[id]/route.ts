@@ -6,7 +6,7 @@ import { prisma } from '@/lib/prisma';
 import { hasAdminAccess } from '@/lib/admin-access';
 import { publishLive } from '@/lib/live-events';
 import { NOTIFICATION_TYPES, notifyTaskStakeholders, taskNotifySnapshot } from '@/lib/notifications';
-import { resolveMentionUserIds } from '@/lib/mentions';
+import { resolveMentionUserIds } from '@/lib/mentions-server';
 import { getFileUrl } from '@/lib/file-storage';
 
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {

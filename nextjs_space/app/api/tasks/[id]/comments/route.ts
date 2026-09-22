@@ -6,7 +6,7 @@ import { prisma } from '@/lib/prisma';
 import { getFileUrl } from '@/lib/file-storage';
 import { getTaskAccess, taskAccessUserFromSession } from '@/lib/task-access';
 import { NOTIFICATION_TYPES, notifyTaskStakeholders, taskNotifySnapshot } from '@/lib/notifications';
-import { resolveMentionUserIds } from '@/lib/mentions';
+import { resolveMentionUserIds } from '@/lib/mentions-server';
 
 type AttachmentInput = {
   fileName: string;

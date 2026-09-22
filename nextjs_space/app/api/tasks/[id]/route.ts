@@ -12,7 +12,7 @@ import {
   notifyTaskStakeholders,
   taskNotifySnapshot,
 } from '@/lib/notifications';
-import { resolveMentionUserIds } from '@/lib/mentions';
+import { resolveMentionUserIds } from '@/lib/mentions-server';
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await auth();

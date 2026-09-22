@@ -6,7 +6,7 @@ import { prisma } from '@/lib/prisma';
 import { buildEmployeeTaskListFilter, buildHeadTaskListFilter, getTaskAccess, taskAccessUserFromSession } from '@/lib/task-access';
 import { hasAdminAccess } from '@/lib/admin-access';
 import { NOTIFICATION_TYPES, notifyTaskStakeholders, taskNotifySnapshot } from '@/lib/notifications';
-import { resolveMentionUserIds } from '@/lib/mentions';
+import { resolveMentionUserIds } from '@/lib/mentions-server';
 
 export async function GET(req: NextRequest) {
   const session = await auth();
