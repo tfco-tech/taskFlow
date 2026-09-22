@@ -230,6 +230,7 @@ docker compose exec app sh
 | Auth / redirect loops | `NEXTAUTH_URL` must match the URL users open |
 | `git pull` rejected (non-ff) | Do not force-push production; fix on laptop, push again, then pull |
 | Schema drift after pull | `docker compose exec app npx prisma db push` |
+| Build dies with `EOF` / dockerd restart on ~1 GB VPS | Free RAM: stop app (`docker compose stop app`), finish `docker builder prune -f`, pull latest (Dockerfile caps Node heap), then `docker compose up -d --build`. Do **not** use `down -v` (wipes DB). Ensure 2 GB+ swap. |
 | Uploads missing after recreate | Local files live in Docker volume `taskflow_uploads` |
 | Private clone auth fails | Add deploy key or use HTTPS + PAT |
 
