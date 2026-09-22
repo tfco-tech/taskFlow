@@ -63,7 +63,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   if (check.error) return check.error;
 
   const attachments = await prisma.attachment.findMany({
-    where: { taskId: id },
+    where: { taskId: id, commentId: null },
     orderBy: { createdAt: 'desc' },
   });
 

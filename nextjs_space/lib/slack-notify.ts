@@ -34,6 +34,7 @@ const TYPE_EN: Record<NotificationType, string> = {
   ASSIGNED: '👤 Assignment',
   COMMENT: '💬 New comment',
   ATTACHMENT: '📎 Attachment',
+  MENTION: '📣 Mention',
   CREATED: '✨ New task',
   DELETED: '🗑️ Task deleted',
 };
@@ -174,6 +175,17 @@ export function buildSlackNotification(opts: {
       const file = String(opts.payload.fileName ?? '');
       detailPairs.push(['➡️ Action', action]);
       if (file) detailPairs.push(['📎 File', file]);
+      break;
+    }
+    case 'MENTION': {
+      const preview = String(opts.payload.preview ?? '').trim();
+      detailPairs.push(['📣 Mention', 'You were mentioned']);
+      if (preview) {
+        detailPairs.push([
+          '💬 Text',
+          preview.length > 200 ? `${preview.slice(0, 200)}…` : preview,
+        ]);
+      }
       break;
     }
     case 'CREATED':

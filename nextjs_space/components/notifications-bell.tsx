@@ -61,6 +61,8 @@ function notificationMessage(
       return t('notifications.assigned', { actor, title });
     case 'COMMENT':
       return t('notifications.comment', { actor, title });
+    case 'MENTION':
+      return t('notifications.mention', { actor, title });
     case 'ATTACHMENT': {
       const action = n.payload?.action === 'removed' ? 'removed' : 'added';
       return t(`notifications.attachment.${action}`, {

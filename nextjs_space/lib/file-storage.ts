@@ -153,6 +153,12 @@ export async function readLocalFileStream(relativePath: string): Promise<{
     '.gif': 'image/gif',
     '.webp': 'image/webp',
     '.pdf': 'application/pdf',
+    '.mp4': 'video/mp4',
+    '.webm': 'video/webm',
+    '.mov': 'video/quicktime',
+    '.ogg': 'video/ogg',
+    '.ogv': 'video/ogg',
+    '.m4v': 'video/mp4',
   };
 
   return {

@@ -5,6 +5,9 @@ import { auth } from '@/auth';
 import { prisma } from '@/lib/prisma';
 import { hasAdminAccess } from '@/lib/admin-access';
 import { publishLive } from '@/lib/live-events';
+import { NOTIFICATION_TYPES, notifyTaskStakeholders, taskNotifySnapshot } from '@/lib/notifications';
+import { resolveMentionUserIds } from '@/lib/mentions';
+import { getFileUrl } from '@/lib/file-storage';
 
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await auth();
@@ -20,18 +23,49 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   if (!existing) return NextResponse.json({ error: 'Коментар не знайдено' }, { status: 404 });
 
   const myId = (session.user as any).id;
-  // Only the author can edit their own comment.
   if (existing.authorId !== myId) {
     return NextResponse.json({ error: 'Можна редагувати лише власні коментарі' }, { status: 403 });
   }
 
+  const trimmed = text.trim();
   const comment = await prisma.comment.update({
     where: { id },
-    data: { text: text.trim() },
-    include: { author: { select: { id: true, name: true } } },
+    data: { text: trimmed },
+    include: {
+      author: { select: { id: true, name: true, login: true } },
+      attachments: true,
+    },
   });
   publishLive({ topic: 'task', taskId: existing.taskId, actorId: myId });
-  return NextResponse.json(comment);
+
+  if (trimmed !== existing.text) {
+    const task = await prisma.task.findUnique({ where: { id: existing.taskId } });
+    if (task) {
+      const mentionedIds = await resolveMentionUserIds(trimmed, myId);
+      if (mentionedIds.length > 0) {
+        await notifyTaskStakeholders({
+          task: taskNotifySnapshot(task),
+          actorId: myId,
+          type: NOTIFICATION_TYPES.MENTION,
+          payload: { preview: trimmed.slice(0, 120), source: 'comment' },
+          extraUserIds: mentionedIds,
+          onlyExtra: true,
+        });
+      }
+    }
+  }
+
+  const withUrls = {
+    ...comment,
+    attachments: await Promise.all(
+      comment.attachments.map(async (a) => ({
+        ...a,
+        url: await getFileUrl(a.cloudStoragePath, a.contentType, a.isPublic),
+      })),
+    ),
+  };
+
+  return NextResponse.json(withUrls);
 }
 
 export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -44,7 +78,6 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
 
   const myId = (session.user as any).id;
   const role = (session.user as any).role;
-  // Author can delete own comment; ADMIN and HEAD can moderate any comment.
   if (existing.authorId !== myId && !hasAdminAccess(session.user as any) && role !== 'HEAD') {
     return NextResponse.json({ error: 'Немає прав видалити цей коментар' }, { status: 403 });
   }

@@ -5,10 +5,12 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
 import { FadeIn } from '@/components/ui/animate';
 import { AttachmentList } from '@/components/task-attachments';
-import { uploadTaskAttachment } from '@/lib/upload-attachment-client';
+import { MentionText } from '@/components/mention-text';
+import { MentionTextarea } from '@/components/mention-textarea';
+import { uploadFileOnly, uploadTaskAttachment } from '@/lib/upload-attachment-client';
+import { UPLOAD_ACCEPT } from '@/lib/content-type';
 import {
   ArrowLeft, MessageSquare, Paperclip, ListTree, Plus, Upload, Trash2,
   Calendar, Clock, User as UserIcon, Building2, Pencil, Check, X,
@@ -41,6 +43,7 @@ export function TaskDetailClient({ taskId, user }: Props) {
   const [task, setTask] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [comment, setComment] = useState('');
+  const [commentFiles, setCommentFiles] = useState<File[]>([]);
   const [sendingComment, setSendingComment] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingText, setEditingText] = useState('');
@@ -227,16 +230,35 @@ export function TaskDetailClient({ taskId, user }: Props) {
   }
 
   async function addComment() {
-    if (!comment?.trim()) return;
+    if (!comment?.trim() && commentFiles.length === 0) return;
     setSendingComment(true);
     try {
+      const uploaded = [];
+      for (const file of commentFiles) {
+        uploaded.push(await uploadFileOnly(file));
+      }
       const res = await fetch(`/api/tasks/${taskId}/comments`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: comment }),
+        body: JSON.stringify({
+          text: comment.trim() || (uploaded.length ? ' ' : ''),
+          attachments: uploaded,
+        }),
       });
-      if (res.ok) { setComment(''); fetchTask(); toast.success(t('taskDetail.commentAdded')); }
-    } catch { toast.error(t('common.error')); } finally { setSendingComment(false); }
+      if (res.ok) {
+        setComment('');
+        setCommentFiles([]);
+        fetchTask();
+        toast.success(t('taskDetail.commentAdded'));
+      } else {
+        const data = await res.json().catch(() => ({}));
+        toast.error(data?.error ?? t('common.error'));
+      }
+    } catch (e: unknown) {
+      toast.error(e instanceof Error ? e.message : t('common.error'));
+    } finally {
+      setSendingComment(false);
+    }
   }
 
   async function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
@@ -372,8 +394,10 @@ export function TaskDetailClient({ taskId, user }: Props) {
           <FadeIn delay={0.1}>
             <Card>
               <CardContent className="p-4 sm:p-5">
-                <p className="text-[13px] leading-relaxed text-foreground/90 whitespace-pre-wrap">
-                  {task?.description ?? (
+                <p className="text-[13px] leading-relaxed text-foreground/90">
+                  {task?.description ? (
+                    <MentionText text={task.description} />
+                  ) : (
                     <span className="text-muted-foreground italic">{t('taskDetail.noDescription')}</span>
                   )}
                 </p>
@@ -529,9 +553,10 @@ export function TaskDetailClient({ taskId, user }: Props) {
                           </div>
                           {isEditing ? (
                             <div className="space-y-1.5">
-                              <Textarea
+                              <MentionTextarea
                                 value={editingText}
-                                onChange={(e) => setEditingText(e.target.value)}
+                                onChange={setEditingText}
+                                users={deptUsers}
                                 rows={2}
                                 className="w-full text-xs"
                               />
@@ -559,32 +584,89 @@ export function TaskDetailClient({ taskId, user }: Props) {
                               </div>
                             </div>
                           ) : (
-                            <p className="text-xs leading-relaxed whitespace-pre-wrap text-foreground/90">
-                              {c?.text ?? ''}
-                            </p>
+                            <div className="space-y-2">
+                              <p className="text-xs leading-relaxed text-foreground/90">
+                                <MentionText text={c?.text ?? ''} />
+                              </p>
+                              {(c?.attachments?.length ?? 0) > 0 && (
+                                <AttachmentList
+                                  compact
+                                  items={(c.attachments ?? []).map((a: any) => ({
+                                    id: a.id,
+                                    fileName: a.fileName,
+                                    contentType: a.contentType,
+                                    url: a.url,
+                                  }))}
+                                  canRemove={false}
+                                />
+                              )}
+                            </div>
                           )}
                         </div>
                       </div>
                     );
                   })}
                 </div>
-                <div className="flex flex-col gap-2 border-t border-border pt-3 sm:flex-row sm:items-end">
-                  <Textarea
+                <div className="space-y-2 border-t border-border pt-3">
+                  <MentionTextarea
                     placeholder={t('taskDetail.commentPlaceholder')}
                     value={comment}
-                    onChange={(e) => setComment(e.target.value)}
+                    onChange={setComment}
+                    users={deptUsers}
                     rows={2}
-                    className="flex-1 text-xs min-h-[2.5rem]"
+                    className="w-full text-xs min-h-[2.5rem]"
                   />
-                  <Button
-                    onClick={addComment}
-                    loading={sendingComment}
-                    disabled={!comment?.trim()}
-                    size="sm"
-                    className="sm:shrink-0"
-                  >
-                    {t('common.send')}
-                  </Button>
+                  {(commentFiles.length > 0) && (
+                    <AttachmentList
+                      compact
+                      items={commentFiles.map((f) => ({
+                        fileName: f.name,
+                        contentType: f.type,
+                      }))}
+                      onRemove={(index) =>
+                        setCommentFiles((prev) => prev.filter((_, i) => i !== index))
+                      }
+                      canRemove={!sendingComment}
+                    />
+                  )}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label>
+                      <input
+                        type="file"
+                        className="hidden"
+                        multiple
+                        accept={UPLOAD_ACCEPT}
+                        disabled={sendingComment}
+                        onChange={(e) => {
+                          if (e.target.files?.length) {
+                            setCommentFiles((prev) => [...prev, ...Array.from(e.target.files!)]);
+                          }
+                          e.target.value = '';
+                        }}
+                      />
+                      <Button
+                        type="button"
+                        size="xs"
+                        variant="outline"
+                        className="gap-1 cursor-pointer"
+                        asChild
+                        disabled={sendingComment}
+                      >
+                        <span>
+                          <Paperclip className="h-3 w-3" /> {t('taskDetail.attachToComment')}
+                        </span>
+                      </Button>
+                    </label>
+                    <Button
+                      onClick={addComment}
+                      loading={sendingComment}
+                      disabled={!comment?.trim() && commentFiles.length === 0}
+                      size="sm"
+                      className="ml-auto"
+                    >
+                      {t('common.send')}
+                    </Button>
+                  </div>
                 </div>
               </CardContent>
             </Card>
@@ -603,6 +685,7 @@ export function TaskDetailClient({ taskId, user }: Props) {
                     type="file"
                     className="hidden"
                     multiple
+                    accept={UPLOAD_ACCEPT}
                     onChange={handleFileUpload}
                     disabled={uploading || !canUpload}
                   />
@@ -801,11 +884,13 @@ export function TaskDetailClient({ taskId, user }: Props) {
                   </div>
                   <div className="space-y-1">
                     <Label className="text-xs">{t('tasks.create.descriptionLabel')}</Label>
-                    <Textarea
+                    <MentionTextarea
                       value={editDescription}
-                      onChange={(e) => setEditDescription(e.target.value)}
+                      onChange={setEditDescription}
+                      users={deptUsers}
                       rows={3}
                       className="text-[13px]"
+                      placeholder={t('taskDetail.mentionHint')}
                     />
                   </div>
                   <div className="space-y-1">

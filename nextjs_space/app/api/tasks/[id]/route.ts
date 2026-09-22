@@ -3,6 +3,7 @@ export const dynamic = 'force-dynamic';
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/auth';
 import { prisma } from '@/lib/prisma';
+import { getFileUrl } from '@/lib/file-storage';
 import { getTaskAccess, taskAccessUserFromSession } from '@/lib/task-access';
 import { hasAdminAccess } from '@/lib/admin-access';
 import {
@@ -11,6 +12,7 @@ import {
   notifyTaskStakeholders,
   taskNotifySnapshot,
 } from '@/lib/notifications';
+import { resolveMentionUserIds } from '@/lib/mentions';
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await auth();
@@ -33,10 +35,14 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
         orderBy: { createdAt: 'desc' },
       },
       comments: {
-        include: { author: { select: { id: true, name: true } } },
+        include: {
+          author: { select: { id: true, name: true, login: true } },
+          attachments: { orderBy: { createdAt: 'asc' } },
+        },
         orderBy: { createdAt: 'asc' },
       },
       attachments: {
+        where: { commentId: null },
         orderBy: { createdAt: 'desc' },
       },
     },
@@ -49,7 +55,19 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     return NextResponse.json({ error: 'Доступ заборонено' }, { status: 403 });
   }
 
-  return NextResponse.json(task);
+  const comments = await Promise.all(
+    task.comments.map(async (c) => ({
+      ...c,
+      attachments: await Promise.all(
+        c.attachments.map(async (a) => ({
+          ...a,
+          url: await getFileUrl(a.cloudStoragePath, a.contentType, a.isPublic),
+        })),
+      ),
+    })),
+  );
+
+  return NextResponse.json({ ...task, comments });
 }
 
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -227,6 +245,24 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       type: NOTIFICATION_TYPES.UPDATED,
       payload: { fields: fieldChanges },
     });
+  }
+
+  if (
+    data.description !== undefined &&
+    data.description !== existing.description &&
+    typeof data.description === 'string'
+  ) {
+    const mentionedIds = await resolveMentionUserIds(data.description, myId);
+    if (mentionedIds.length > 0) {
+      await notifyTaskStakeholders({
+        task: snapshot,
+        actorId: myId,
+        type: NOTIFICATION_TYPES.MENTION,
+        payload: { preview: data.description.slice(0, 120), source: 'description' },
+        extraUserIds: mentionedIds,
+        onlyExtra: true,
+      });
+    }
   }
 
   return NextResponse.json(task);

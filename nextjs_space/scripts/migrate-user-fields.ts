@@ -164,6 +164,25 @@ async function main() {
     await prisma.$executeRawUnsafe(`ALTER TYPE "TaskStatus" ADD VALUE 'TODO'`);
   }
 
+  if (!(await columnExists('Attachment', 'commentId'))) {
+    console.log('Adding Attachment.commentId column...');
+    await prisma.$executeRawUnsafe(`
+      ALTER TABLE "Attachment" ADD COLUMN "commentId" TEXT
+    `);
+    await prisma.$executeRawUnsafe(`
+      CREATE INDEX IF NOT EXISTS "Attachment_commentId_idx" ON "Attachment"("commentId")
+    `);
+    await prisma.$executeRawUnsafe(`
+      DO $$ BEGIN
+        ALTER TABLE "Attachment"
+          ADD CONSTRAINT "Attachment_commentId_fkey"
+          FOREIGN KEY ("commentId") REFERENCES "Comment"("id")
+          ON DELETE CASCADE ON UPDATE CASCADE;
+      EXCEPTION WHEN duplicate_object THEN NULL;
+      END $$;
+    `);
+  }
+
   console.log('User fields migration complete.');
   console.log('Syncing Prisma schema...');
   execSync('npx prisma db push', { stdio: 'inherit', env: process.env });

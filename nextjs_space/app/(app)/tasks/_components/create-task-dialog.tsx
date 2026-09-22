@@ -5,10 +5,10 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
 import { HelpTip } from '@/components/ui/help-tip';
 import { DeadlineInput, parseDeadlineInput } from '@/components/deadline-input';
 import { TaskFileUploadField } from '@/components/task-attachments';
+import { MentionTextarea } from '@/components/mention-textarea';
 import { uploadTaskAttachments } from '@/lib/upload-attachment-client';
 import { toast } from 'sonner';
 import { useTranslation } from '@/context/locale-context';
@@ -44,10 +44,8 @@ export function CreateTaskDialog({ onClose, onCreated, parentId, user }: Props) 
 
   useEffect(() => {
     fetch('/api/departments').then(r => r.json()).then(d => setDepartments(Array.isArray(d) ? d : []));
-    if (!isEmployee) {
-      fetch('/api/users').then(r => r.json()).then(d => setUsers(Array.isArray(d) ? d : []));
-    }
-  }, [isEmployee]);
+    fetch('/api/users').then(r => r.json()).then(d => setUsers(Array.isArray(d) ? d : []));
+  }, []);
 
   useEffect(() => {
     if (isEmployee && user?.departmentId && !departmentId) {
@@ -150,7 +148,16 @@ export function CreateTaskDialog({ onClose, onCreated, parentId, user }: Props) 
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-2"><Label>{t('tasks.create.titleLabel')}</Label><Input value={title} onChange={e => setTitle(e.target.value)} placeholder={t('tasks.create.titlePlaceholder')} required /></div>
-          <div className="space-y-2"><Label>{t('tasks.create.descriptionLabel')}</Label><Textarea value={description} onChange={e => setDescription(e.target.value)} rows={3} placeholder={t('tasks.create.descriptionPlaceholder')} /></div>
+          <div className="space-y-2">
+            <Label>{t('tasks.create.descriptionLabel')}</Label>
+            <MentionTextarea
+              value={description}
+              onChange={setDescription}
+              users={users}
+              rows={3}
+              placeholder={t('tasks.create.descriptionPlaceholder')}
+            />
+          </div>
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label className="flex items-center gap-1.5">{t('common.priority')} <HelpTip text={t('tasks.create.priorityTip')} /></Label>

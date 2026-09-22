@@ -191,30 +191,34 @@ model Notification {
 }
 
 model Comment {
-  id        String   @id @default(cuid())
-  text      String   @db.Text
-  taskId    String
-  task      Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
-  authorId  String
-  author    User     @relation(fields: [authorId], references: [id])
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id          String       @id @default(cuid())
+  text        String       @db.Text
+  taskId      String
+  task        Task         @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  authorId    String
+  author      User         @relation(fields: [authorId], references: [id])
+  attachments Attachment[]
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
 
   @@index([taskId])
 }
 
 model Attachment {
-  id               String  @id @default(cuid())
+  id               String   @id @default(cuid())
   fileName         String
   contentType      String
   cloudStoragePath String
-  isPublic         Boolean @default(false)
+  isPublic         Boolean  @default(false)
   taskId           String
-  task             Task    @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  task             Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  commentId        String?
+  comment          Comment? @relation(fields: [commentId], references: [id], onDelete: Cascade)
   uploadedById     String
   createdAt        DateTime @default(now())
 
   @@index([taskId])
+  @@index([commentId])
 }
 
 /** Links to other team products (CRM, HR, etc.) shown to users; managed by admin.

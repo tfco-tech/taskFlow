@@ -6,6 +6,7 @@ import { prisma } from '@/lib/prisma';
 import { buildEmployeeTaskListFilter, buildHeadTaskListFilter, getTaskAccess, taskAccessUserFromSession } from '@/lib/task-access';
 import { hasAdminAccess } from '@/lib/admin-access';
 import { NOTIFICATION_TYPES, notifyTaskStakeholders, taskNotifySnapshot } from '@/lib/notifications';
+import { resolveMentionUserIds } from '@/lib/mentions';
 
 export async function GET(req: NextRequest) {
   const session = await auth();
@@ -211,6 +212,20 @@ export async function POST(req: NextRequest) {
     type: NOTIFICATION_TYPES.CREATED,
     extraUserIds: task.assigneeId ? [task.assigneeId] : [],
   });
+
+  if (description) {
+    const mentionedIds = await resolveMentionUserIds(String(description), myId);
+    if (mentionedIds.length > 0) {
+      await notifyTaskStakeholders({
+        task: taskNotifySnapshot(task),
+        actorId: myId,
+        type: NOTIFICATION_TYPES.MENTION,
+        payload: { preview: String(description).slice(0, 120), source: 'description' },
+        extraUserIds: mentionedIds,
+        onlyExtra: true,
+      });
+    }
+  }
 
   return NextResponse.json(task);
 }

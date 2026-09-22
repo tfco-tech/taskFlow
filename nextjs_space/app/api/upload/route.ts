@@ -3,6 +3,7 @@ export const dynamic = 'force-dynamic';
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/auth';
 import { saveUploadedFile, useLocalStorage } from '@/lib/file-storage';
+import { isAllowedUpload, MAX_UPLOAD_BYTES } from '@/lib/content-type';
 
 export async function POST(req: NextRequest) {
   const session = await auth();
@@ -20,6 +21,19 @@ export async function POST(req: NextRequest) {
 
     const fileName = (file as File).name || 'file';
     const contentType = file.type || 'application/octet-stream';
+    const size = file.size ?? 0;
+
+    const deny = isAllowedUpload(contentType, fileName, size);
+    if (deny === 'FILE_TOO_LARGE') {
+      return NextResponse.json(
+        { error: `Файл занадто великий (макс. ${Math.round(MAX_UPLOAD_BYTES / (1024 * 1024))} МБ)` },
+        { status: 400 },
+      );
+    }
+    if (deny === 'FILE_TYPE_NOT_ALLOWED') {
+      return NextResponse.json({ error: 'Тип файлу не дозволено' }, { status: 400 });
+    }
+
     const buffer = Buffer.from(await file.arrayBuffer());
 
     const result = await saveUploadedFile(buffer, fileName, contentType, false);
