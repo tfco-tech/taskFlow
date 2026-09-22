@@ -15,6 +15,9 @@ ENV DATABASE_URL="postgresql://taskflow:taskflow@localhost:5432/taskflow?schema=
 ENV NEXTAUTH_SECRET="build-time-placeholder"
 ENV AUTH_SECRET="build-time-placeholder"
 ENV NEXTAUTH_URL="http://localhost:3000"
+# Cap Node heap so `next build` survives ~1 GB VPS (uses swap instead of OOM-killing dockerd).
+ENV NODE_OPTIONS="--max-old-space-size=768"
+ENV NEXT_TELEMETRY_DISABLED=1
 RUN npm run build
 
 FROM node:22-alpine AS runner
