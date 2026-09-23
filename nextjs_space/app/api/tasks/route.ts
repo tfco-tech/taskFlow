@@ -15,11 +15,10 @@ import { resolveMentionUserIds } from '@/lib/mentions-server';
 import {
   assigneeUserSelect,
   assignedToUserFilter,
-  getTaskAssigneeIds,
   normalizeAssigneeIds,
-  replaceTaskAssignees,
   userCanMultiAssign,
 } from '@/lib/task-assignees';
+import { getTaskAssigneeIds, replaceTaskAssignees } from '@/lib/task-assignees-db';
 
 export async function GET(req: NextRequest) {
   const session = await auth();
