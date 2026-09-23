@@ -30,12 +30,20 @@ import { HelpTip } from '@/components/ui/help-tip';
 import { useTranslation } from '@/context/locale-context';
 import { toast } from 'sonner';
 import { hasAdminAccess } from '@/lib/admin-access';
+import { userCanMultiAssign } from '@/lib/task-assignees';
+import { AssigneePicker, resolveTaskAssignees } from '@/components/assignee-picker';
 import { useLiveRefresh } from '@/context/live-updates-context';
 import { formatTaskNumber } from '@/lib/task-ref';
 
 interface Props {
   taskId: string;
-  user: { id: string; role: string; departmentId: string | null; isSuperAdmin?: boolean };
+  user: {
+    id: string;
+    role: string;
+    departmentId: string | null;
+    isSuperAdmin?: boolean;
+    canMultiAssign?: boolean;
+  };
 }
 
 export function TaskDetailClient({ taskId, user }: Props) {
@@ -160,17 +168,26 @@ export function TaskDetailClient({ taskId, user }: Props) {
     }
   }
 
-  async function assignExecutor(assigneeId: string) {
+  async function assignExecutors(ids: string[]) {
     setAssigning(true);
     try {
       const res = await fetch(`/api/tasks/${taskId}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ assigneeId: assigneeId || null }),
+        body: JSON.stringify({ assigneeIds: ids }),
       });
-      if (res.ok) { toast.success(t('taskDetail.assigneeUpdated')); fetchTask(); }
-      else { const d = await res.json(); toast.error(d?.error ?? t('common.error')); }
-    } catch { toast.error(t('common.error')); } finally { setAssigning(false); }
+      if (res.ok) {
+        toast.success(t('taskDetail.assigneeUpdated'));
+        fetchTask();
+      } else {
+        const d = await res.json();
+        toast.error(d?.error ?? t('common.error'));
+      }
+    } catch {
+      toast.error(t('common.error'));
+    } finally {
+      setAssigning(false);
+    }
   }
 
   async function claimToMyDepartment() {
@@ -294,8 +311,10 @@ export function TaskDetailClient({ taskId, user }: Props) {
   if (!task) return <div className="text-center text-muted-foreground p-8">{t('taskDetail.notFound')}</div>;
 
   const isAdmin = hasAdminAccess(user);
+  const canMulti = userCanMultiAssign(user);
+  const taskAssignees = resolveTaskAssignees(task);
   const isCreator = task?.creator?.id === user?.id;
-  const isAssignee = task?.assignee?.id === user?.id;
+  const isAssignee = taskAssignees.some((a) => a.id === user?.id);
   const canCreateSubtask =
     isAdmin ||
     user?.role === 'HEAD' ||
@@ -310,8 +329,9 @@ export function TaskDetailClient({ taskId, user }: Props) {
   const canDelete = canManage || isCreator;
   const canAssign =
     isAdmin ||
-    (user?.role === 'HEAD' && !!task?.department?.id && user?.departmentId === task?.department?.id);
-  const isUnclaimedPool = !task?.department && !task?.assignee;
+    (user?.role === 'HEAD' && !!task?.department?.id && user?.departmentId === task?.department?.id) ||
+    (isCreator && canMulti);
+  const isUnclaimedPool = !task?.department && !task?.assignee && taskAssignees.length === 0;
   const canClaim =
     user?.role === 'HEAD' && !!user?.departmentId && isUnclaimedPool;
   const assignableUsers = (deptUsers ?? []).filter((u: any) =>
@@ -805,13 +825,17 @@ export function TaskDetailClient({ taskId, user }: Props) {
                       </div>
                     </div>
                   )}
-                {task?.assignee ? (
+                {taskAssignees.length > 0 ? (
                   <div>
                     <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-                      {t('common.assignee')}
+                      {taskAssignees.length > 1 ? t('common.assignees') : t('common.assignee')}
                     </span>
-                    <div className="mt-1 flex items-center gap-1 text-xs">
-                      <UserIcon className="h-3.5 w-3.5 text-muted-foreground" /> {task.assignee.name}
+                    <div className="mt-1 space-y-0.5">
+                      {taskAssignees.map((a) => (
+                        <div key={a.id} className="flex items-center gap-1 text-xs">
+                          <UserIcon className="h-3.5 w-3.5 text-muted-foreground" /> {a.name}
+                        </div>
+                      ))}
                     </div>
                   </div>
                 ) : (
@@ -842,24 +866,20 @@ export function TaskDetailClient({ taskId, user }: Props) {
                     {t('taskDetail.assignExecutor')}
                   </CardTitle>
                 </CardHeader>
-                <CardContent className="p-3 pt-0 sm:px-4 sm:pb-4">
-                  <select
-                    className="w-full h-9 rounded-md border border-input bg-background px-2.5 text-xs disabled:opacity-50"
-                    value={task?.assignee?.id ?? ''}
-                    onChange={(e) => assignExecutor(e.target.value)}
+                <CardContent className="p-3 pt-0 sm:px-4 sm:pb-4 space-y-2">
+                  <AssigneePicker
+                    users={assignableUsers}
+                    value={taskAssignees.map((a) => a.id)}
+                    onChange={(ids) => assignExecutors(ids)}
+                    multiple={canMulti}
                     disabled={assigning}
-                  >
-                    <option value="">{t('common.notAssigned')}</option>
-                    {assignableUsers.map((u: any) => (
-                      <option key={u?.id} value={u?.id}>
-                        {u?.name}
-                      </option>
-                    ))}
-                  </select>
+                    emptyLabel={t('common.notAssigned')}
+                    className="text-xs"
+                  />
                   {task?.originDepartment &&
                     task?.department &&
                     task.originDepartment.id !== task.department.id && (
-                      <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
+                      <p className="text-[11px] leading-relaxed text-muted-foreground">
                         {t('taskDetail.crossDeptAssignHint', { name: task.originDepartment.name })}
                       </p>
                     )}

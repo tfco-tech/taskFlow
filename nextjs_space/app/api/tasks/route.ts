@@ -3,10 +3,23 @@ export const dynamic = 'force-dynamic';
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/auth';
 import { prisma } from '@/lib/prisma';
-import { buildEmployeeTaskListFilter, buildHeadTaskListFilter, getTaskAccess, taskAccessUserFromSession } from '@/lib/task-access';
+import {
+  buildEmployeeTaskListFilter,
+  buildHeadTaskListFilter,
+  getTaskAccess,
+  taskAccessUserFromSession,
+} from '@/lib/task-access';
 import { hasAdminAccess } from '@/lib/admin-access';
 import { NOTIFICATION_TYPES, notifyTaskStakeholders, taskNotifySnapshot } from '@/lib/notifications';
 import { resolveMentionUserIds } from '@/lib/mentions-server';
+import {
+  assigneeUserSelect,
+  assignedToUserFilter,
+  getTaskAssigneeIds,
+  normalizeAssigneeIds,
+  replaceTaskAssignees,
+  userCanMultiAssign,
+} from '@/lib/task-assignees';
 
 export async function GET(req: NextRequest) {
   const session = await auth();
@@ -24,7 +37,6 @@ export async function GET(req: NextRequest) {
   if (status) where.status = status;
   if (priority) where.priority = priority;
   if (departmentId) where.departmentId = departmentId;
-  if (assigneeId) where.assigneeId = assigneeId;
   if (parentId) where.parentId = parentId;
   if (topLevel === 'true') where.parentId = null;
 
@@ -34,17 +46,13 @@ export async function GET(req: NextRequest) {
   const isAdminUser = hasAdminAccess(session.user as any);
   const scope = url.searchParams.get('scope');
 
-  // Personal scopes — available for every role inside /tasks.
   if (scope === 'assigned') {
-    where.assigneeId = myId;
-    // Include subtasks assigned to the user (do not force top-level only).
+    Object.assign(where, assignedToUserFilter(myId));
     delete where.parentId;
   } else if (scope === 'created') {
     where.creatorId = myId;
-    // Include subtasks created by the user (do not force top-level only).
     delete where.parentId;
   } else if (isAdminUser) {
-    // Super admin with a department can optionally narrow the list (like HEAD).
     const isSuperAdmin = !!(session.user as any).isSuperAdmin;
     if (isSuperAdmin && role !== 'ADMIN' && myDept && scope) {
       const headScope = scope === 'dept' ? null : scope;
@@ -56,10 +64,16 @@ export async function GET(req: NextRequest) {
     Object.assign(where, buildHeadTaskListFilter(myDept, myId, scope));
   }
 
+  if (assigneeId) {
+    const assigneeClause = assignedToUserFilter(assigneeId);
+    where.AND = [...(where.AND ?? []), assigneeClause];
+  }
+
   const tasks = await prisma.task.findMany({
     where,
     include: {
-      assignee: { select: { id: true, name: true, email: true } },
+      assignee: { select: assigneeUserSelect },
+      assignees: { include: { user: { select: assigneeUserSelect } } },
       creator: { select: { id: true, name: true } },
       department: { select: { id: true, name: true } },
       originDepartment: { select: { id: true, name: true } },
@@ -79,6 +93,7 @@ export async function POST(req: NextRequest) {
   const myDept = (session.user as any).departmentId;
   const isAdminUser = hasAdminAccess(session.user as any);
   const accessUser = taskAccessUserFromSession(session.user as any);
+  const canMulti = userCanMultiAssign(session.user as any);
 
   const body = await req.json();
   const {
@@ -88,13 +103,17 @@ export async function POST(req: NextRequest) {
     deadline,
     departmentId: bodyDepartmentId,
     assigneeId: bodyAssigneeId,
+    assigneeIds: bodyAssigneeIds,
     parentId,
     unassignedDepartment,
   } = body;
 
   if (!isAdminUser && role === 'EMPLOYEE') {
     if (!myDept) {
-      return NextResponse.json({ error: 'Щоб поставити задачу, потрібно бути привʼязаним до відділу' }, { status: 400 });
+      return NextResponse.json(
+        { error: 'Щоб поставити задачу, потрібно бути привʼязаним до відділу' },
+        { status: 400 },
+      );
     }
   }
 
@@ -105,7 +124,10 @@ export async function POST(req: NextRequest) {
   const wantsAllHeads = !!unassignedDepartment || bodyDepartmentId === '__ALL_HEADS__';
 
   let departmentId = bodyDepartmentId === '__ALL_HEADS__' ? null : bodyDepartmentId;
-  let assigneeId = bodyAssigneeId;
+  let assigneeIds = normalizeAssigneeIds(bodyAssigneeIds, bodyAssigneeId);
+  if (!canMulti && assigneeIds.length > 1) {
+    assigneeIds = assigneeIds.slice(0, 1);
+  }
   let originDepartmentId: string | null = null;
 
   if (parentId) {
@@ -113,7 +135,10 @@ export async function POST(req: NextRequest) {
     if (!parentTask) {
       return NextResponse.json({ error: 'Батьківську задачу не знайдено' }, { status: 404 });
     }
-    const parentAccess = getTaskAccess(accessUser, parentTask);
+    const parentAccess = getTaskAccess(accessUser, {
+      ...parentTask,
+      assigneeIds: await getTaskAssigneeIds(parentId),
+    });
     const canAddSubtask =
       isAdminUser ||
       parentAccess.canManage ||
@@ -122,26 +147,31 @@ export async function POST(req: NextRequest) {
     if (!canAddSubtask) {
       return NextResponse.json({ error: 'Немає прав додавати підзадачі' }, { status: 403 });
     }
-    // Subtask inherits routing and assignee from the parent task.
     departmentId = parentTask.departmentId;
     originDepartmentId = parentTask.originDepartmentId;
-    assigneeId = parentTask.assigneeId;
+    assigneeIds = await getTaskAssigneeIds(parentId);
   } else if (wantsAllHeads) {
-    // Unknown department: visible to all department heads until one claims it.
     departmentId = null;
-    assigneeId = null;
+    assigneeIds = [];
     originDepartmentId = !isAdminUser ? (myDept || null) : null;
     if (!isAdminUser && !myDept && (role === 'EMPLOYEE' || role === 'HEAD')) {
-      return NextResponse.json({ error: 'Щоб поставити задачу, потрібно бути привʼязаним до відділу' }, { status: 400 });
+      return NextResponse.json(
+        { error: 'Щоб поставити задачу, потрібно бути привʼязаним до відділу' },
+        { status: 400 },
+      );
     }
   } else if (!isAdminUser && role === 'EMPLOYEE') {
-    // Employee picks target department; task routes to that department's head.
     departmentId = bodyDepartmentId || myDept;
-    assigneeId = null;
+    if (!canMulti) {
+      assigneeIds = [];
+    }
     originDepartmentId = myDept;
 
     if (!departmentId) {
-      return NextResponse.json({ error: 'Оберіть відділ-виконавець або «Усім керівникам»' }, { status: 400 });
+      return NextResponse.json(
+        { error: 'Оберіть відділ-виконавець або «Усім керівникам»' },
+        { status: 400 },
+      );
     }
 
     const targetDept = await prisma.department.findUnique({ where: { id: departmentId } });
@@ -149,11 +179,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Відділ не знайдено' }, { status: 400 });
     }
   } else {
-    // ADMIN / super admin / HEAD — admin-level users act above department routing.
     originDepartmentId = !isAdminUser && role === 'HEAD' ? (myDept || null) : null;
   }
 
-  // Cross-department: initiator sends work to another department's head for assignment.
   const isCrossDepartment =
     !parentId &&
     !wantsAllHeads &&
@@ -163,23 +191,40 @@ export async function POST(req: NextRequest) {
     !!myDept &&
     departmentId !== myDept;
 
-  if (isCrossDepartment) {
-    // Hierarchy rule: cannot pre-assign an executor in another department.
-    if (assigneeId) {
-      return NextResponse.json(
-        { error: 'Задачу іншому відділу не можна одразу призначити виконавцю. Її призначить керівник того відділу.' },
-        { status: 400 },
-      );
+  if (isCrossDepartment && assigneeIds.length > 0) {
+    return NextResponse.json(
+      {
+        error:
+          'Задачу іншому відділу не можна одразу призначити виконавцю. Її призначить керівник того відділу.',
+      },
+      { status: 400 },
+    );
+  }
+
+  if (wantsAllHeads) {
+    assigneeIds = [];
+  }
+
+  if (assigneeIds.length > 0 && departmentId) {
+    const assignees = await prisma.user.findMany({
+      where: { id: { in: assigneeIds } },
+      select: { id: true, departmentId: true },
+    });
+    if (assignees.length !== assigneeIds.length) {
+      return NextResponse.json({ error: 'Одного або кількох виконавців не знайдено' }, { status: 400 });
+    }
+    if (!isAdminUser) {
+      const invalid = assignees.some((a) => a.departmentId !== departmentId);
+      if (invalid) {
+        return NextResponse.json(
+          { error: 'Виконавець має належати до відділу-виконавця' },
+          { status: 400 },
+        );
+      }
     }
   }
 
-  // Top-level employee requests never pre-assign; subtasks keep parent assignee.
-  if (!parentId && !isAdminUser && role === 'EMPLOYEE') {
-    assigneeId = null;
-  }
-  if (wantsAllHeads) {
-    assigneeId = null;
-  }
+  const primaryAssigneeId = assigneeIds[0] ?? null;
 
   const task = await prisma.task.create({
     data: {
@@ -189,17 +234,27 @@ export async function POST(req: NextRequest) {
       deadline: deadline ? new Date(deadline) : null,
       departmentId: departmentId || null,
       originDepartmentId,
-      assigneeId:
-        parentId
-          ? (assigneeId || null)
-          : wantsAllHeads || isCrossDepartment || (!isAdminUser && role === 'EMPLOYEE')
-            ? null
-            : (assigneeId || null),
+      assigneeId: primaryAssigneeId,
       creatorId: myId,
       parentId: parentId || null,
     },
     include: {
-      assignee: { select: { id: true, name: true } },
+      assignee: { select: assigneeUserSelect },
+      creator: { select: { id: true, name: true } },
+      department: { select: { id: true, name: true } },
+      originDepartment: { select: { id: true, name: true } },
+    },
+  });
+
+  if (assigneeIds.length > 0) {
+    await replaceTaskAssignees(task.id, assigneeIds, { syncSubtasks: false });
+  }
+
+  const withAssignees = await prisma.task.findUnique({
+    where: { id: task.id },
+    include: {
+      assignee: { select: assigneeUserSelect },
+      assignees: { include: { user: { select: assigneeUserSelect } } },
       creator: { select: { id: true, name: true } },
       department: { select: { id: true, name: true } },
       originDepartment: { select: { id: true, name: true } },
@@ -210,7 +265,7 @@ export async function POST(req: NextRequest) {
     task: taskNotifySnapshot(task),
     actorId: myId,
     type: NOTIFICATION_TYPES.CREATED,
-    extraUserIds: task.assigneeId ? [task.assigneeId] : [],
+    extraUserIds: assigneeIds,
   });
 
   if (description) {
@@ -227,5 +282,5 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  return NextResponse.json(task);
+  return NextResponse.json(withAssignees ?? task);
 }

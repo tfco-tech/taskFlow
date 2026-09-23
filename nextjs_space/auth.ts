@@ -35,6 +35,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           departmentId: user.departmentId,
           isSuperAdmin: user.isSuperAdmin,
           teamAccess: user.teamAccess,
+          canMultiAssign: user.canMultiAssign,
         };
       },
     }),
@@ -47,6 +48,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         token.departmentId = (user as any).departmentId;
         token.isSuperAdmin = (user as any).isSuperAdmin ?? false;
         token.teamAccess = (user as any).teamAccess ?? 'FULL';
+        token.canMultiAssign = !!(user as any).canMultiAssign;
       }
       return token;
     },
@@ -57,6 +59,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         (session.user as any).departmentId = token.departmentId as string | null;
         (session.user as any).isSuperAdmin = !!token.isSuperAdmin;
         (session.user as any).teamAccess = (token.teamAccess as string) ?? 'FULL';
+        (session.user as any).canMultiAssign = !!token.canMultiAssign;
       }
       return session;
     },

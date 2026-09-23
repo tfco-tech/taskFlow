@@ -8,6 +8,8 @@ export async function deleteUserWithRelations(userId: string) {
       data: { headId: null },
     });
 
+    await tx.taskAssignee.deleteMany({ where: { userId } });
+
     await tx.task.updateMany({
       where: { assigneeId: userId },
       data: { assigneeId: null },

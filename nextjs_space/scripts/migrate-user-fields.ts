@@ -183,6 +183,46 @@ async function main() {
     `);
   }
 
+  if (!(await columnExists('User', 'canMultiAssign'))) {
+    console.log('Adding User.canMultiAssign column...');
+    await prisma.$executeRawUnsafe(`
+      ALTER TABLE "User" ADD COLUMN "canMultiAssign" BOOLEAN NOT NULL DEFAULT false
+    `);
+  }
+
+  const taskAssigneeExists = await prisma.$queryRawUnsafe<{ exists: boolean }[]>(`
+    SELECT EXISTS (
+      SELECT 1 FROM information_schema.tables
+      WHERE table_schema = 'public' AND table_name = 'TaskAssignee'
+    ) AS "exists"
+  `);
+  if (!taskAssigneeExists[0]?.exists) {
+    console.log('Creating TaskAssignee table...');
+    await prisma.$executeRawUnsafe(`
+      CREATE TABLE "TaskAssignee" (
+        "taskId" TEXT NOT NULL,
+        "userId" TEXT NOT NULL,
+        CONSTRAINT "TaskAssignee_pkey" PRIMARY KEY ("taskId","userId"),
+        CONSTRAINT "TaskAssignee_taskId_fkey"
+          FOREIGN KEY ("taskId") REFERENCES "Task"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+        CONSTRAINT "TaskAssignee_userId_fkey"
+          FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE
+      )
+    `);
+    await prisma.$executeRawUnsafe(`
+      CREATE INDEX IF NOT EXISTS "TaskAssignee_userId_idx" ON "TaskAssignee"("userId")
+    `);
+  }
+
+  console.log('Backfilling TaskAssignee from Task.assigneeId...');
+  await prisma.$executeRawUnsafe(`
+    INSERT INTO "TaskAssignee" ("taskId", "userId")
+    SELECT t."id", t."assigneeId"
+    FROM "Task" t
+    WHERE t."assigneeId" IS NOT NULL
+    ON CONFLICT DO NOTHING
+  `);
+
   console.log('User fields migration complete.');
   console.log('Syncing Prisma schema...');
   execSync('npx prisma db push', { stdio: 'inherit', env: process.env });

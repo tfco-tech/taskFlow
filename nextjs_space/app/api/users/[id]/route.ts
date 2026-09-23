@@ -23,6 +23,7 @@ const adminUserSelect = {
   departmentId: true,
   teamAccess: true,
   teamShowAdmins: true,
+  canMultiAssign: true,
   passwordPlain: true,
   isSuperAdmin: true,
   createdAt: true,
@@ -78,6 +79,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     teamAccess,
     teamShowAdmins,
     teamDepartments,
+    canMultiAssign,
   } = body;
 
   const data: Record<string, unknown> = {};
@@ -90,6 +92,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   if (role) data.role = role;
   if (departmentId !== undefined) data.departmentId = departmentId || null;
   if (isSuperAdmin !== undefined) data.isSuperAdmin = !!isSuperAdmin;
+  if (canMultiAssign !== undefined) data.canMultiAssign = !!canMultiAssign;
   if (teamAccess !== undefined) {
     const parsed = parseTeamAccess(teamAccess);
     if (!parsed) {

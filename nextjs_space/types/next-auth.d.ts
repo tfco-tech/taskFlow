@@ -10,6 +10,7 @@ declare module 'next-auth' {
       departmentId: string | null;
       isSuperAdmin?: boolean;
       teamAccess?: string;
+      canMultiAssign?: boolean;
     };
   }
 
@@ -18,6 +19,7 @@ declare module 'next-auth' {
     departmentId?: string | null;
     isSuperAdmin?: boolean;
     teamAccess?: string;
+    canMultiAssign?: boolean;
   }
 }
 
@@ -28,5 +30,6 @@ declare module 'next-auth/jwt' {
     departmentId: string | null;
     isSuperAdmin?: boolean;
     teamAccess?: string;
+    canMultiAssign?: boolean;
   }
 }

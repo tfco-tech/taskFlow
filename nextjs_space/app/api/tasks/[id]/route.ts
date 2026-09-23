@@ -13,6 +13,13 @@ import {
   taskNotifySnapshot,
 } from '@/lib/notifications';
 import { resolveMentionUserIds } from '@/lib/mentions-server';
+import {
+  assigneeUserSelect,
+  getTaskAssigneeIds,
+  normalizeAssigneeIds,
+  replaceTaskAssignees,
+  userCanMultiAssign,
+} from '@/lib/task-assignees';
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await auth();
@@ -22,7 +29,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const task = await prisma.task.findUnique({
     where: { id },
     include: {
-      assignee: { select: { id: true, name: true, email: true } },
+      assignee: { select: assigneeUserSelect },
+      assignees: { include: { user: { select: assigneeUserSelect } } },
       creator: { select: { id: true, name: true } },
       department: { select: { id: true, name: true } },
       originDepartment: { select: { id: true, name: true } },
@@ -30,6 +38,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       subtasks: {
         include: {
           assignee: { select: { id: true, name: true } },
+          assignees: { include: { user: { select: { id: true, name: true } } } },
           _count: { select: { subtasks: true, comments: true } },
         },
         orderBy: { createdAt: 'desc' },
@@ -50,7 +59,11 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 
   if (!task) return NextResponse.json({ error: 'Задачу не знайдено' }, { status: 404 });
 
-  const access = getTaskAccess(taskAccessUserFromSession(session.user as any), task);
+  const assigneeIds = task.assignees.map((a) => a.userId);
+  const access = getTaskAccess(taskAccessUserFromSession(session.user as any), {
+    ...task,
+    assigneeIds,
+  });
   if (!access.canView) {
     return NextResponse.json({ error: 'Доступ заборонено' }, { status: 403 });
   }
@@ -83,8 +96,9 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   const existing = await prisma.task.findUnique({ where: { id } });
   if (!existing) return NextResponse.json({ error: 'Задачу не знайдено' }, { status: 404 });
 
+  const existingAssigneeIds = await getTaskAssigneeIds(id);
   const accessUser = taskAccessUserFromSession(session.user as any);
-  const access = getTaskAccess(accessUser, existing);
+  const access = getTaskAccess(accessUser, { ...existing, assigneeIds: existingAssigneeIds });
 
   const wantsClaim =
     !!body.claimDepartment &&
@@ -93,7 +107,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     role === 'HEAD' &&
     !!myDept;
 
-  const { canManage, isAssignee, isCreator, canEdit, canChangeStatus, canClaim } = access;
+  const { canManage, isAssignee, isCreator, canEdit, canChangeStatus, canClaim, canAssign } = access;
 
   if (!access.canView && !wantsClaim) {
     return NextResponse.json({ error: 'Доступ заборонено' }, { status: 403 });
@@ -121,7 +135,8 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     const task = await prisma.task.findUnique({
       where: { id },
       include: {
-        assignee: { select: { id: true, name: true } },
+        assignee: { select: assigneeUserSelect },
+        assignees: { include: { user: { select: assigneeUserSelect } } },
         creator: { select: { id: true, name: true } },
         department: { select: { id: true, name: true } },
         originDepartment: { select: { id: true, name: true } },
@@ -139,25 +154,40 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     return NextResponse.json(task);
   }
 
-  const isExecutingHead = role === 'HEAD' && existing.departmentId === myDept;
-
-  const data: any = {};
-
-  // Assignee (executor) assignment: only ADMIN or the head of the EXECUTING department.
-  // Enforces the hierarchy — a task routed to another department is assigned by that department's head.
   const isAdmin = hasAdminAccess(session.user as any);
+  const canMulti = userCanMultiAssign(session.user as any);
+  const data: any = {};
+  let nextAssigneeIds: string[] | null = null;
 
-  if (body.assigneeId !== undefined) {
-    if (!(isAdmin || isExecutingHead)) {
-      return NextResponse.json({ error: 'Лише керівник відділу-виконавця може призначати виконавця' }, { status: 403 });
+  if (body.assigneeIds !== undefined || body.assigneeId !== undefined) {
+    if (!canAssign) {
+      return NextResponse.json(
+        { error: 'Немає прав призначати виконавців' },
+        { status: 403 },
+      );
     }
-    if (body.assigneeId) {
-      const assignee = await prisma.user.findUnique({ where: { id: body.assigneeId } });
-      if (!assignee || (existing.departmentId && assignee.departmentId !== existing.departmentId && !isAdmin)) {
-        return NextResponse.json({ error: 'Виконавець має належати до відділу-виконавця' }, { status: 400 });
+    nextAssigneeIds = normalizeAssigneeIds(body.assigneeIds, body.assigneeId);
+    if (!canMulti && nextAssigneeIds.length > 1) {
+      nextAssigneeIds = nextAssigneeIds.slice(0, 1);
+    }
+    if (nextAssigneeIds.length > 0) {
+      const assignees = await prisma.user.findMany({
+        where: { id: { in: nextAssigneeIds } },
+        select: { id: true, departmentId: true },
+      });
+      if (assignees.length !== nextAssigneeIds.length) {
+        return NextResponse.json({ error: 'Одного або кількох виконавців не знайдено' }, { status: 400 });
+      }
+      if (existing.departmentId && !isAdmin) {
+        const invalid = assignees.some((a) => a.departmentId !== existing.departmentId);
+        if (invalid) {
+          return NextResponse.json(
+            { error: 'Виконавець має належати до відділу-виконавця' },
+            { status: 400 },
+          );
+        }
       }
     }
-    data.assigneeId = body.assigneeId || null;
   }
 
   // Full edits (title/description/priority/deadline/department) — managers or task creator.
@@ -174,25 +204,50 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     if (body.deadline !== undefined) data.deadline = body.deadline ? new Date(body.deadline) : null;
   }
 
-  // Status can be changed by managers, assignee, or creator.
   if (body.status !== undefined && canChangeStatus) {
     data.status = body.status;
   }
 
-  if (Object.keys(data).length === 0) {
+  if (Object.keys(data).length === 0 && nextAssigneeIds === null) {
     return NextResponse.json({ error: 'Немає змін' }, { status: 400 });
   }
 
-  const task = await prisma.task.update({
+  if (Object.keys(data).length > 0) {
+    await prisma.task.update({ where: { id }, data });
+  }
+
+  if (nextAssigneeIds !== null) {
+    const prevSet = new Set(existingAssigneeIds);
+    const nextSet = new Set(nextAssigneeIds);
+    const changed =
+      prevSet.size !== nextSet.size || [...nextSet].some((uid) => !prevSet.has(uid));
+    if (changed) {
+      await replaceTaskAssignees(id, nextAssigneeIds, { syncSubtasks: !existing.parentId });
+      const newlyAdded = nextAssigneeIds.filter((uid) => !prevSet.has(uid));
+      const snapshotTask = await prisma.task.findUnique({ where: { id } });
+      if (snapshotTask) {
+        await notifyTaskStakeholders({
+          task: taskNotifySnapshot(snapshotTask),
+          actorId: myId,
+          type: NOTIFICATION_TYPES.ASSIGNED,
+          payload: { assigneeIds: nextAssigneeIds },
+          extraUserIds: newlyAdded.length > 0 ? newlyAdded : nextAssigneeIds,
+        });
+      }
+    }
+  }
+
+  const task = await prisma.task.findUnique({
     where: { id },
-    data,
     include: {
-      assignee: { select: { id: true, name: true } },
+      assignee: { select: assigneeUserSelect },
+      assignees: { include: { user: { select: assigneeUserSelect } } },
       creator: { select: { id: true, name: true } },
       department: { select: { id: true, name: true } },
       originDepartment: { select: { id: true, name: true } },
     },
   });
+  if (!task) return NextResponse.json({ error: 'Задачу не знайдено' }, { status: 404 });
 
   const snapshot = taskNotifySnapshot(task);
 
@@ -202,23 +257,6 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       actorId: myId,
       type: NOTIFICATION_TYPES.STATUS,
       payload: { status: data.status, previousStatus: existing.status },
-    });
-  }
-
-  if (data.assigneeId !== undefined && data.assigneeId !== existing.assigneeId) {
-    // Keep subtasks on the same executor as the parent task.
-    if (!existing.parentId) {
-      await prisma.task.updateMany({
-        where: { parentId: id },
-        data: { assigneeId: data.assigneeId || null },
-      });
-    }
-    await notifyTaskStakeholders({
-      task: snapshot,
-      actorId: myId,
-      type: NOTIFICATION_TYPES.ASSIGNED,
-      payload: { assigneeId: data.assigneeId },
-      extraUserIds: data.assigneeId ? [data.assigneeId] : [],
     });
   }
 

@@ -30,6 +30,7 @@ const publicUserSelect = {
   departmentId: true,
   teamAccess: true,
   teamShowAdmins: true,
+  canMultiAssign: true,
   department: { select: { id: true, name: true } },
   createdAt: true,
 } as const;
@@ -108,6 +109,7 @@ export async function POST(req: NextRequest) {
       teamAccess,
       teamShowAdmins,
       teamDepartments,
+      canMultiAssign,
     } = body;
     const normalizedLogin = normalizeLogin(login ?? '');
     const normalizedEmail = String(email ?? '').trim().toLowerCase();
@@ -161,6 +163,7 @@ export async function POST(req: NextRequest) {
         role: role || 'EMPLOYEE',
         departmentId: departmentId || null,
         isSuperAdmin: !!isSuperAdmin,
+        canMultiAssign: !!canMultiAssign,
         teamAccess: normalizedTeamAccess,
         teamShowAdmins: normalizedShowAdmins,
         ...passwordFields(password),

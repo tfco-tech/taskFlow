@@ -1,8 +1,12 @@
+import { hasAdminAccess } from '@/lib/admin-access';
+import { assignedToUserFilter } from '@/lib/task-assignees';
+
 export type TaskAccessUser = {
   id: string;
   role: string;
   departmentId: string | null;
   isSuperAdmin?: boolean;
+  canMultiAssign?: boolean;
 };
 
 export function taskAccessUserFromSession(sessionUser: {
@@ -10,12 +14,14 @@ export function taskAccessUserFromSession(sessionUser: {
   role: string;
   departmentId?: string | null;
   isSuperAdmin?: boolean;
+  canMultiAssign?: boolean;
 }): TaskAccessUser {
   return {
     id: sessionUser.id,
     role: sessionUser.role,
     departmentId: sessionUser.departmentId ?? null,
     isSuperAdmin: !!sessionUser.isSuperAdmin,
+    canMultiAssign: !!sessionUser.canMultiAssign,
   };
 }
 
@@ -24,6 +30,8 @@ export type TaskAccessRecord = {
   assigneeId: string | null;
   departmentId: string | null;
   originDepartmentId: string | null;
+  /** Extra executors from TaskAssignee (optional; if omitted, only assigneeId is checked). */
+  assigneeIds?: string[];
 };
 
 /** Task with no executing department yet — visible to all department heads until claimed. */
@@ -31,14 +39,20 @@ export function isUnclaimedDepartmentPool(task: Pick<TaskAccessRecord, 'departme
   return !task.departmentId && !task.assigneeId;
 }
 
+function isTaskAssignee(userId: string, task: TaskAccessRecord): boolean {
+  if (task.assigneeId === userId) return true;
+  if (task.assigneeIds?.includes(userId)) return true;
+  return false;
+}
+
 export function getTaskAccess(user: TaskAccessUser, task: TaskAccessRecord) {
-  const isAdmin = user.role === 'ADMIN' || !!user.isSuperAdmin;
+  const isAdmin = hasAdminAccess(user);
   const isExecutingHead = user.role === 'HEAD' && !!user.departmentId && task.departmentId === user.departmentId;
   const isOriginHead = user.role === 'HEAD' && !!user.departmentId && task.originDepartmentId === user.departmentId;
   const isAnyHead = user.role === 'HEAD' && !!user.departmentId;
   const isPool = isUnclaimedDepartmentPool(task);
   const canClaim = isAnyHead && isPool;
-  const isAssignee = task.assigneeId === user.id;
+  const isAssignee = isTaskAssignee(user.id, task);
   const isCreator = task.creatorId === user.id;
   const canManage = isAdmin || isExecutingHead || isOriginHead;
   const canView = canManage || isAssignee || isCreator || canClaim;
@@ -46,12 +60,16 @@ export function getTaskAccess(user: TaskAccessUser, task: TaskAccessRecord) {
   const canChangeStatus = canManage || isAssignee || isCreator;
   const canUpload = canManage || isAssignee || isCreator;
   const canDelete = canManage || isCreator;
+  const canMulti = isAdmin || !!user.canMultiAssign;
+  // Admins / executing head as before; creator may assign when granted multi-assign.
+  const canAssign = isAdmin || isExecutingHead || (isCreator && canMulti);
 
   return {
     canView,
     canManage,
     canClaim,
-    canAssign: isAdmin || isExecutingHead,
+    canAssign,
+    canMultiAssign: canMulti,
     canEdit,
     canChangeStatus,
     canUpload,
@@ -75,7 +93,7 @@ export function buildHeadTaskListFilter(
   scope: string | null,
 ) {
   if (scope === 'assigned') {
-    return { assigneeId: userId };
+    return assignedToUserFilter(userId);
   }
   if (scope === 'created') {
     return { creatorId: userId };
@@ -106,12 +124,16 @@ export function buildHeadTaskListFilter(
 
 export function buildEmployeeTaskListFilter(userId: string, scope: string | null) {
   if (scope === 'assigned') {
-    return { assigneeId: userId };
+    return assignedToUserFilter(userId);
   }
   if (scope === 'created') {
     return { creatorId: userId };
   }
   return {
-    OR: [{ assigneeId: userId }, { creatorId: userId }],
+    OR: [
+      { assigneeId: userId },
+      { assignees: { some: { userId } } },
+      { creatorId: userId },
+    ],
   };
 }

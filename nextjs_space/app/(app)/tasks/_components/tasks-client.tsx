@@ -231,7 +231,12 @@ export function TasksClient({ user }: TasksClientProps) {
     if (user?.role === 'HEAD') {
       return task?.departmentId === user.departmentId || task?.originDepartmentId === user.departmentId;
     }
-    return task?.assignee?.id === user?.id || task?.creator?.id === user?.id;
+    return (
+      task?.assignee?.id === user?.id ||
+      (Array.isArray(task?.assignees) &&
+        task.assignees.some((a: any) => (a?.userId ?? a?.user?.id) === user?.id)) ||
+      task?.creator?.id === user?.id
+    );
   }
 
   return (

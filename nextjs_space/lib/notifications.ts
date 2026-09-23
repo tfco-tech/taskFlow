@@ -58,6 +58,14 @@ export async function resolveTaskStakeholderIds(task: TaskNotifySnapshot): Promi
   if (task.creatorId) ids.add(task.creatorId);
   if (task.assigneeId) ids.add(task.assigneeId);
 
+  const extraAssignees = await prisma.taskAssignee.findMany({
+    where: { taskId: task.id },
+    select: { userId: true },
+  });
+  for (const a of extraAssignees) {
+    ids.add(a.userId);
+  }
+
   const deptIds = [task.departmentId, task.originDepartmentId].filter(Boolean) as string[];
   if (deptIds.length > 0) {
     const depts = await prisma.department.findMany({

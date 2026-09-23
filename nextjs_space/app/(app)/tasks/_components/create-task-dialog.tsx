@@ -14,6 +14,8 @@ import { toast } from 'sonner';
 import { useTranslation } from '@/context/locale-context';
 import { PRIORITY_KEYS } from '@/lib/i18n/dictionaries';
 import { hasAdminAccess } from '@/lib/admin-access';
+import { userCanMultiAssign } from '@/lib/task-assignees';
+import { AssigneePicker } from '@/components/assignee-picker';
 
 /** Sentinel: route task to all department heads until one claims it. */
 const ALL_HEADS_VALUE = '__ALL_HEADS__';
@@ -22,12 +24,19 @@ interface Props {
   onClose: () => void;
   onCreated: () => void;
   parentId?: string;
-  user?: { id: string; role: string; departmentId: string | null; isSuperAdmin?: boolean };
+  user?: {
+    id: string;
+    role: string;
+    departmentId: string | null;
+    isSuperAdmin?: boolean;
+    canMultiAssign?: boolean;
+  };
 }
 
 export function CreateTaskDialog({ onClose, onCreated, parentId, user }: Props) {
   const { t } = useTranslation();
   const isAdminUser = hasAdminAccess(user);
+  const canMulti = userCanMultiAssign(user);
   const isEmployee = !isAdminUser && user?.role === 'EMPLOYEE';
   const isHead = !isAdminUser && user?.role === 'HEAD';
   const isEmployeeSubtask = isEmployee && !!parentId;
@@ -36,7 +45,7 @@ export function CreateTaskDialog({ onClose, onCreated, parentId, user }: Props) 
   const [priority, setPriority] = useState('MEDIUM');
   const [deadline, setDeadline] = useState('');
   const [departmentId, setDepartmentId] = useState('');
-  const [assigneeId, setAssigneeId] = useState('');
+  const [assigneeIds, setAssigneeIds] = useState<string[]>([]);
   const [departments, setDepartments] = useState<any[]>([]);
   const [users, setUsers] = useState<any[]>([]);
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
@@ -103,8 +112,9 @@ export function CreateTaskDialog({ onClose, onCreated, parentId, user }: Props) 
           payload.departmentId = departmentId || null;
         }
       }
-      if (isHead || isAdminUser) {
-        payload.assigneeId = isCrossDepartment || isAllHeads ? null : (assigneeId || null);
+      if (isHead || isAdminUser || (isEmployee && canMulti && isSameDepartment)) {
+        payload.assigneeIds =
+          isCrossDepartment || isAllHeads ? [] : assigneeIds;
       }
       const res = await fetch('/api/tasks', {
         method: 'POST',
@@ -203,6 +213,20 @@ export function CreateTaskDialog({ onClose, onCreated, parentId, user }: Props) 
                     {t('tasks.create.employeeSameDeptNote')}
                   </div>
                 )}
+                {canMulti && isSameDepartment && (
+                  <div className="space-y-2">
+                    <Label className="flex items-center gap-1.5">
+                      {t('common.assignees')} <HelpTip text={t('tasks.create.assigneeTip')} />
+                    </Label>
+                    <AssigneePicker
+                      users={filteredUsers}
+                      value={assigneeIds}
+                      onChange={setAssigneeIds}
+                      multiple
+                      emptyLabel={t('common.notSelected')}
+                    />
+                  </div>
+                )}
               </>
             )
           ) : (
@@ -215,7 +239,7 @@ export function CreateTaskDialog({ onClose, onCreated, parentId, user }: Props) 
                     value={departmentId}
                     onChange={e => {
                       setDepartmentId(e.target.value);
-                      if (e.target.value === ALL_HEADS_VALUE) setAssigneeId('');
+                      if (e.target.value === ALL_HEADS_VALUE) setAssigneeIds([]);
                     }}
                   >
                     <option value="">{t('common.notSelected')}</option>
@@ -224,16 +248,18 @@ export function CreateTaskDialog({ onClose, onCreated, parentId, user }: Props) 
                   </select>
                 </div>
                 <div className="space-y-2">
-                  <Label className="flex items-center gap-1.5">{t('common.assignee')} <HelpTip text={t('tasks.create.assigneeTip')} /></Label>
-                  <select
-                    className="w-full h-10 rounded-lg border border-input bg-background px-3 text-sm disabled:opacity-50 disabled:cursor-not-allowed"
-                    value={isCrossDepartment || isAllHeads ? '' : assigneeId}
-                    onChange={e => setAssigneeId(e.target.value)}
+                  <Label className="flex items-center gap-1.5">
+                    {canMulti ? t('common.assignees') : t('common.assignee')}{' '}
+                    <HelpTip text={t('tasks.create.assigneeTip')} />
+                  </Label>
+                  <AssigneePicker
+                    users={filteredUsers}
+                    value={isCrossDepartment || isAllHeads ? [] : assigneeIds}
+                    onChange={setAssigneeIds}
+                    multiple={canMulti}
                     disabled={isCrossDepartment || isAllHeads}
-                  >
-                    <option value="">{t('common.notSelected')}</option>
-                    {filteredUsers.map((u: any) => <option key={u?.id} value={u?.id}>{u?.name}</option>)}
-                  </select>
+                    emptyLabel={t('common.notSelected')}
+                  />
                 </div>
               </div>
               {isAllHeads && (

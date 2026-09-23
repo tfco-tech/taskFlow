@@ -15,7 +15,11 @@ export async function GET() {
   if (hasAdminAccess(session.user as any)) {
     // all tasks
   } else if (role === 'EMPLOYEE') {
-    where.OR = [{ assigneeId: myId }, { creatorId: myId }];
+    where.OR = [
+      { assigneeId: myId },
+      { assignees: { some: { userId: myId } } },
+      { creatorId: myId },
+    ];
   } else if (role === 'HEAD') {
     const myDept = (session.user as any).departmentId;
     where.OR = [

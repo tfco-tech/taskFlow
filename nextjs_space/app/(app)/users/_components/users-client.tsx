@@ -40,6 +40,7 @@ export function UsersClient() {
     teamAccess: 'FULL',
     teamShowAdmins: false,
     teamDepartments: [] as { departmentId: string; visibility: string }[],
+    canMultiAssign: false,
   });
   const [saving, setSaving] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -82,6 +83,7 @@ export function UsersClient() {
       teamAccess: 'FULL',
       teamShowAdmins: false,
       teamDepartments: [],
+      canMultiAssign: false,
     });
     setShowPassword(true);
     setShowDialog(true);
@@ -108,6 +110,7 @@ export function UsersClient() {
             visibility: g.visibility === 'HEADS_ONLY' ? 'HEADS_ONLY' : 'FULL',
           }))
         : [],
+      canMultiAssign: !!u?.canMultiAssign,
     });
     setShowPassword(false);
     setShowDialog(true);
@@ -139,6 +142,7 @@ export function UsersClient() {
         role: form.role,
         departmentId: form.departmentId || null,
         isSuperAdmin: form.isSuperAdmin,
+        canMultiAssign: form.canMultiAssign,
         teamAccess: form.teamAccess,
         teamShowAdmins: form.teamAccess === 'OWN_DEPARTMENT' ? form.teamShowAdmins : false,
         teamDepartments:
@@ -329,6 +333,9 @@ export function UsersClient() {
                         </div>
                         <div><span>{t('users.roleLabel')}:</span> {roleLabels[u?.role ?? ''] ?? u?.role ?? ''}</div>
                         <div><span>{t('common.department')}:</span> {u?.department?.name ?? t('common.notSelected')}</div>
+                        {u?.canMultiAssign && (
+                          <div className="sm:col-span-2 text-primary">{t('users.canMultiAssignBadge')}</div>
+                        )}
                         <div className="sm:col-span-2">
                           <span>{t('users.teamAccessLabel')}:</span>{' '}
                           {u?.teamAccess === 'NONE'
@@ -569,6 +576,18 @@ export function UsersClient() {
                   </div>
                 </div>
               )}
+              <label className="flex items-start gap-3 rounded-lg border border-border p-3 cursor-pointer">
+                <input
+                  type="checkbox"
+                  className="mt-1"
+                  checked={form.canMultiAssign}
+                  onChange={(e) => setForm({ ...form, canMultiAssign: e.target.checked })}
+                />
+                <div>
+                  <p className="text-sm font-medium">{t('users.canMultiAssignLabel')}</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">{t('users.canMultiAssignHint')}</p>
+                </div>
+              </label>
               <label className="flex items-start gap-3 rounded-lg border border-border p-3 cursor-pointer">
                 <input
                   type="checkbox"
