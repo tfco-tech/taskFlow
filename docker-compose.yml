@@ -37,6 +37,7 @@ services:
       AWS_REGION: ${AWS_REGION:-us-east-1}
       SLACK_BOT_TOKEN: ${SLACK_BOT_TOKEN:-}
       SLACK_BOT_NAME: ${SLACK_BOT_NAME:-silence | TaskFlow}
+      BUYERS_SLACK_ROUTING_TOKEN: ${BUYERS_SLACK_ROUTING_TOKEN:-}
     volumes:
       - taskflow_uploads:/app/data/uploads
     depends_on:

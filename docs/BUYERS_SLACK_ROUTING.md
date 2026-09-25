@@ -111,10 +111,10 @@ Lookup у TaskFlow: `sub3` → `trim` + **lowercase** → `User.login` сере�
 🆔 *кампании:* 67890
 🆔 *ID акаунта:* ACC123
 🏷 *Метка баера (sub3):* ivan
-👤 <@U0ABC111|@ivan>
+👤 <@U0ABC111|@[MB] PN-106 (SL-1)>
 ```
 
-У Slack рядок виглядає як клікабельний `@ivan` і надсилає сповіщення користувачу. `U0ABC111` = `User.slackId`, `@ivan` = `User.slackName` з панелі (якщо порожньо — fallback на логін).
+У Slack це клікабельний тег із підписом з поля **Slack name** панелі (напр. `@[MB] PN-106 (SL-1)`). Формат: `<@MemberID|@SlackName>` — без пробілу після `@` у назві. `U…` = `User.slackId`, підпис = `User.slackName`.
 
 Невідомий баєр → техспец:
 

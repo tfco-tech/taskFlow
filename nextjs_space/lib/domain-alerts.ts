@@ -161,6 +161,22 @@ function displaySub3(sub3: string): string {
   return sub3.trim() ? sub3.trim() : 'не указан';
 }
 
+/** Panel Slack name as `@Name` without space after @ (e.g. `@[MB] PN-106 (SL-1)`). */
+function buyerSlackAtName(buyer: DomainAlertBuyer): string {
+  const raw = String(buyer.slackName || buyer.login || '').trim();
+  const name = raw.replace(/^@\s*/, '').trim() || buyer.login.trim() || buyer.slackUserId;
+  return `@${name}`;
+}
+
+/**
+ * Slack mrkdwn user mention that actually pings + shows panel Slack name.
+ * Must be `<@U…|@Name>` — plain `@Name` text does not tag; broken labels
+ * (e.g. space after @) render as raw markup.
+ */
+function buyerMentionMrkdwn(buyer: DomainAlertBuyer): string {
+  return `<@${buyer.slackUserId}|${buyerSlackAtName(buyer)}>`;
+}
+
 /** Slack mrkdwn text matching Domain Checker TG alert style (Russian labels as in TZ). */
 export function buildDomainAlertMrkdwn(opts: {
   data: DomainAlertPayload;
@@ -181,10 +197,7 @@ export function buildDomainAlertMrkdwn(opts: {
   lines.push(`🏷 *Метка баера (sub3):* ${displaySub3(data.campaign.sub3)}`);
 
   if (buyer) {
-    // Mention by Slack member ID (real ping); label = Slack name (@handle) from panel.
-    const handle = buyer.slackName || formatSlackName(buyer.login) || buyer.slackUserId;
-    const label = handle.startsWith('@') ? handle.slice(1) : handle;
-    lines.push(`👤 <@${buyer.slackUserId}|@${label}>`);
+    lines.push(`👤 ${buyerMentionMrkdwn(buyer)}`);
   } else {
     lines.push('👤 не указан');
   }
@@ -213,7 +226,12 @@ export async function deliverDomainAlert(opts: {
       text: { type: 'mrkdwn', text },
     },
   ];
-  const fallback = text.replace(/\*/g, '');
+  // Plain fallback for push notifications: show @SlackName, not raw <@U…|…> markup.
+  const fallback = text
+    .replace(/\*/g, '')
+    .replace(/<@(U[A-Z0-9]+)(?:\|([^>]+))?>/g, (_m, _id, label) =>
+      label?.trim() ? label.trim() : '@user',
+    );
 
   if (buyer) {
     const [channelOk, dmOk] = await Promise.all([
