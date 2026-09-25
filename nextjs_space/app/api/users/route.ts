@@ -28,6 +28,8 @@ const publicUserSelect = {
   slackName: true,
   role: true,
   departmentId: true,
+  isActive: true,
+  isTechLead: true,
   teamAccess: true,
   teamShowAdmins: true,
   canMultiAssign: true,
@@ -110,6 +112,8 @@ export async function POST(req: NextRequest) {
       teamShowAdmins,
       teamDepartments,
       canMultiAssign,
+      isActive,
+      isTechLead,
     } = body;
     const normalizedLogin = normalizeLogin(login ?? '');
     const normalizedEmail = String(email ?? '').trim().toLowerCase();
@@ -164,12 +168,21 @@ export async function POST(req: NextRequest) {
         departmentId: departmentId || null,
         isSuperAdmin: !!isSuperAdmin,
         canMultiAssign: !!canMultiAssign,
+        isActive: isActive === undefined ? true : !!isActive,
+        isTechLead: !!isTechLead,
         teamAccess: normalizedTeamAccess,
         teamShowAdmins: normalizedShowAdmins,
         ...passwordFields(password),
       },
       select: { id: true },
     });
+
+    if (isTechLead) {
+      await prisma.user.updateMany({
+        where: { isTechLead: true, NOT: { id: user.id } },
+        data: { isTechLead: false },
+      });
+    }
 
     try {
       await syncTeamDepartments(user.id, grants);

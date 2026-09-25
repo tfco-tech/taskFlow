@@ -31,6 +31,8 @@ task_manager/
 │   ├── DEPLOY.md           # GitHub push + Ubuntu production deploy
 │   ├── TASK_ACCESS.md      # Task visibility & permissions by role
 │   ├── SLACK.md            # Slack DM notifications setup
+│   ├── BUYERS_SLACK_ROUTING.md  # TaskFlow API for Domain Checker → Slack
+│   ├── DOMAIN_CHECKER_BOT_TZ.md # Dry TZ to implement in Telegram domain bot
 │   └── NEWS_MARKDOWN.md    # WYSIWYG news body editor
 ├── .env.example            # Production secrets template (copy to .env on server)
 ├── docker-compose.yml      # Production stack (PostgreSQL + app)
@@ -134,7 +136,9 @@ Sign in with **login** + password (not email).
 
 User deletion (ADMIN / super admin): removes linked tasks created by the user, their comments, clears department head / assignee references. Cannot delete your own account.
 
-Passwords are stored in `passwordPlain` when set by admin (for internal team use). Auto-generate available in user form. New users require **login**, **email**, **Telegram**, **Slack ID**, and **Slack name** (`@handle`). Authentication uses **login**, not email. On the **Team** org chart, **Slack name** is shown instead of email.
+Passwords are stored in `passwordPlain` when set by admin (for internal team use). Auto-generate available in user form. New users require **login**, **email**, **Telegram**, **Slack ID**, and **Slack name** (`@handle`). Authentication uses **login**, not email. On the **Team** org chart, **Slack name** is shown instead of email. Each user has an **Active / Inactive** status (`User.isActive`, default Active) set in Users settings and shown as a badge on the Team org chart. One user may be marked **Lead tech specialist** (`User.isTechLead`, star in UI) — their Slack ID is exposed to external bots as the recipient for all product malfunctions.
+
+Departments store an optional **Slack channel ID** (`Department.slackChannelId`) and a flag **For buyer Slack routing** (`Department.forBuyerSlackRouting`). Channel ID and routing flag are editable/visible only on the **Departments** page for **ADMIN / super admin**; the departments API omits these fields for other roles. Domain Checker **POST**s alerts to `POST /api/v1/slack/domain-alerts`; TaskFlow resolves the buyer by `sub3` (login) among users in flagged departments and sends Slack channel + DM (or tech-lead DM) via **`SLACK_BOT_TOKEN`** (silence | TaskFlow). Auth: `BUYERS_SLACK_ROUTING_TOKEN`. See **[docs/BUYERS_SLACK_ROUTING.md](docs/BUYERS_SLACK_ROUTING.md)**. Dry TZ for the Telegram bot codebase: **[docs/DOMAIN_CHECKER_BOT_TZ.md](docs/DOMAIN_CHECKER_BOT_TZ.md)**.
 
 After schema changes, run `npm run db:migrate` (stop dev server first if `prisma generate` fails on Windows).
 
@@ -219,6 +223,7 @@ App: `http://your-server:3000` (prefer HTTPS reverse proxy; set `NEXTAUTH_URL` a
 | `AWS_REGION` | No | AWS region (default: us-east-1) |
 | `SLACK_BOT_TOKEN` | No | Slack Bot OAuth token (`xoxb-…`) for DM notifications |
 | `SLACK_BOT_NAME` | No | Display name in Slack messages (default: `silence | TaskFlow`) |
+| `BUYERS_SLACK_ROUTING_TOKEN` | No* | Bearer for Domain Checker `POST /api/v1/slack/domain-alerts` (*required if domain alerts are used) |
 
 ## Troubleshooting
 

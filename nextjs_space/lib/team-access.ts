@@ -66,6 +66,7 @@ export type OrgChartUser = {
   slackName: string;
   role: string;
   isSuperAdmin: boolean;
+  isActive: boolean;
   departmentId?: string | null;
 };
 
@@ -102,6 +103,7 @@ function mapOrgUser(u: OrgChartUser): Omit<OrgChartUser, 'departmentId'> {
     slackName: u.slackName,
     role: u.role,
     isSuperAdmin: u.isSuperAdmin,
+    isActive: u.isActive !== false,
   };
 }
 

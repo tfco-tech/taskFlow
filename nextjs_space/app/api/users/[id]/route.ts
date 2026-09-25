@@ -21,11 +21,13 @@ const adminUserSelect = {
   slackName: true,
   role: true,
   departmentId: true,
+  isActive: true,
   teamAccess: true,
   teamShowAdmins: true,
   canMultiAssign: true,
   passwordPlain: true,
   isSuperAdmin: true,
+  isTechLead: true,
   createdAt: true,
   updatedAt: true,
   teamDepartments: {
@@ -80,6 +82,8 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     teamShowAdmins,
     teamDepartments,
     canMultiAssign,
+    isActive,
+    isTechLead,
   } = body;
 
   const data: Record<string, unknown> = {};
@@ -93,6 +97,8 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   if (departmentId !== undefined) data.departmentId = departmentId || null;
   if (isSuperAdmin !== undefined) data.isSuperAdmin = !!isSuperAdmin;
   if (canMultiAssign !== undefined) data.canMultiAssign = !!canMultiAssign;
+  if (isActive !== undefined) data.isActive = !!isActive;
+  if (isTechLead !== undefined) data.isTechLead = !!isTechLead;
   if (teamAccess !== undefined) {
     const parsed = parseTeamAccess(teamAccess);
     if (!parsed) {
@@ -133,6 +139,13 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       data,
       select: { id: true, departmentId: true, teamAccess: true },
     });
+
+    if (isTechLead === true) {
+      await prisma.user.updateMany({
+        where: { isTechLead: true, NOT: { id } },
+        data: { isTechLead: false },
+      });
+    }
 
     if (teamDepartments !== undefined || teamAccess !== undefined || departmentId !== undefined) {
       const effectiveAccess = (data.teamAccess as string | undefined) ?? user.teamAccess;

@@ -6,15 +6,29 @@ import { prisma } from '@/lib/prisma';
 import { hasAdminAccess } from '@/lib/admin-access';
 import { publishLive } from '@/lib/live-events';
 
+const publicDepartmentSelect = {
+  id: true,
+  name: true,
+  headId: true,
+  head: { select: { id: true, name: true, email: true } },
+  _count: { select: { employees: true, tasks: true } },
+  createdAt: true,
+  updatedAt: true,
+} as const;
+
+const adminDepartmentSelect = {
+  ...publicDepartmentSelect,
+  slackChannelId: true,
+  forBuyerSlackRouting: true,
+} as const;
+
 export async function GET() {
   const session = await auth();
   if (!session?.user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
+  const isAdmin = hasAdminAccess(session.user as any);
   const departments = await prisma.department.findMany({
-    include: {
-      head: { select: { id: true, name: true, email: true } },
-      _count: { select: { employees: true, tasks: true } },
-    },
+    select: isAdmin ? adminDepartmentSelect : publicDepartmentSelect,
     orderBy: { name: 'asc' },
   });
   return NextResponse.json(departments);
@@ -26,13 +40,18 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Доступ заборонено' }, { status: 403 });
   }
 
-  const { name, headId } = await req.json();
+  const { name, headId, slackChannelId, forBuyerSlackRouting } = await req.json();
   if (!name) return NextResponse.json({ error: 'Назва обовʼязкова' }, { status: 400 });
 
   try {
     const dept = await prisma.department.create({
-      data: { name, headId: headId || null },
-      include: { head: { select: { id: true, name: true, email: true } } },
+      data: {
+        name,
+        headId: headId || null,
+        slackChannelId: typeof slackChannelId === 'string' ? slackChannelId.trim() : '',
+        forBuyerSlackRouting: !!forBuyerSlackRouting,
+      },
+      select: adminDepartmentSelect,
     });
     publishLive({ topic: 'departments', actorId: (session.user as any).id });
     publishLive({ topic: 'org', actorId: (session.user as any).id });

@@ -55,6 +55,10 @@ model User {
   passwordPlain String?    // Last set password (admin visibility only)
   role         Role        @default(EMPLOYEE)
   isSuperAdmin Boolean     @default(false)
+  /// Account status shown in Users settings and Team org chart
+  isActive     Boolean     @default(true)
+  /// Starred tech lead: receives all product / integration Slack alerts (at most one)
+  isTechLead   Boolean     @default(false)
   /// Team tab visibility: none / own department hierarchy / full org chart
   teamAccess   TeamAccess  @default(FULL)
   /// When teamAccess is OWN_DEPARTMENT: show the Administration tier on /team
@@ -127,18 +131,22 @@ model VerificationToken {
 }
 
 model Department {
-  id        String   @id @default(cuid())
-  name      String   @unique
-  headId    String?
-  head      User?    @relation("DepartmentHead", fields: [headId], references: [id])
-  employees User[]   @relation("DepartmentEmployees")
-  tasks     Task[]   @relation("DepartmentTasks")
-  originTasks Task[]  @relation("TaskOriginDepartment")
-  teamProducts TeamProductDepartment[]
-  newsLinks  NewsDepartment[]
+  id             String   @id @default(cuid())
+  name           String   @unique
+  /// Slack channel ID (admin / super-admin only in UI and API)
+  slackChannelId String   @default("")
+  /// Include this department's users in domain-alert Slack routing (POST /api/v1/slack/domain-alerts)
+  forBuyerSlackRouting Boolean @default(false)
+  headId         String?
+  head           User?    @relation("DepartmentHead", fields: [headId], references: [id])
+  employees      User[]   @relation("DepartmentEmployees")
+  tasks          Task[]   @relation("DepartmentTasks")
+  originTasks    Task[]   @relation("TaskOriginDepartment")
+  teamProducts   TeamProductDepartment[]
+  newsLinks      NewsDepartment[]
   teamUserAccess UserTeamDepartment[]
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 }
 
 model Task {

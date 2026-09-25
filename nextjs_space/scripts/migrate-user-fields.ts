@@ -190,6 +190,34 @@ async function main() {
     `);
   }
 
+  if (!(await columnExists('User', 'isActive'))) {
+    console.log('Adding User.isActive column...');
+    await prisma.$executeRawUnsafe(`
+      ALTER TABLE "User" ADD COLUMN "isActive" BOOLEAN NOT NULL DEFAULT true
+    `);
+  }
+
+  if (!(await columnExists('Department', 'slackChannelId'))) {
+    console.log('Adding Department.slackChannelId column...');
+    await prisma.$executeRawUnsafe(`
+      ALTER TABLE "Department" ADD COLUMN "slackChannelId" TEXT NOT NULL DEFAULT ''
+    `);
+  }
+
+  if (!(await columnExists('Department', 'forBuyerSlackRouting'))) {
+    console.log('Adding Department.forBuyerSlackRouting column...');
+    await prisma.$executeRawUnsafe(`
+      ALTER TABLE "Department" ADD COLUMN "forBuyerSlackRouting" BOOLEAN NOT NULL DEFAULT false
+    `);
+  }
+
+  if (!(await columnExists('User', 'isTechLead'))) {
+    console.log('Adding User.isTechLead column...');
+    await prisma.$executeRawUnsafe(`
+      ALTER TABLE "User" ADD COLUMN "isTechLead" BOOLEAN NOT NULL DEFAULT false
+    `);
+  }
+
   const taskAssigneeExists = await prisma.$queryRawUnsafe<{ exists: boolean }[]>(`
     SELECT EXISTS (
       SELECT 1 FROM information_schema.tables

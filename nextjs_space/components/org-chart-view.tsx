@@ -23,6 +23,7 @@ interface OrgUser {
   slackName?: string;
   role: string;
   isSuperAdmin?: boolean;
+  isActive?: boolean;
 }
 
 interface OrgDepartment {
@@ -88,6 +89,16 @@ function PersonNode({
         <div className="flex flex-wrap items-center gap-1.5 mt-1">
           <span className={cn('inline-block text-xs uppercase tracking-wide px-1.5 py-0.5 rounded-full', style.badge)}>
             {roleLabel}
+          </span>
+          <span
+            className={cn(
+              'inline-block text-xs uppercase tracking-wide px-1.5 py-0.5 rounded-full',
+              user.isActive !== false
+                ? 'bg-status-done/15 text-status-done'
+                : 'bg-muted text-muted-foreground'
+            )}
+          >
+            {user.isActive !== false ? t('users.statusActive') : t('users.statusInactive')}
           </span>
           {user.isSuperAdmin && (
             <span className="inline-block text-xs uppercase tracking-wide px-1.5 py-0.5 rounded-full bg-warning/15 text-warning">

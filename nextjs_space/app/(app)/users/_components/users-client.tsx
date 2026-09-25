@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { FadeIn, Stagger, StaggerItem } from '@/components/ui/animate';
 import { Skeleton } from '@/components/ui/skeleton';
 import { PageHeader } from '@/components/layouts/page-header';
-import { Users, Plus, Pencil, Trash2, List, GitBranch, Copy, RefreshCw, ShieldCheck, Eye, EyeOff } from 'lucide-react';
+import { Users, Plus, Pencil, Trash2, List, GitBranch, Copy, RefreshCw, ShieldCheck, Eye, EyeOff, Star } from 'lucide-react';
 import { toast } from 'sonner';
 import { useTranslation } from '@/context/locale-context';
 import { OrgChartView } from '@/components/org-chart-view';
@@ -41,6 +41,8 @@ export function UsersClient() {
     teamShowAdmins: false,
     teamDepartments: [] as { departmentId: string; visibility: string }[],
     canMultiAssign: false,
+    isActive: true,
+    isTechLead: false,
   });
   const [saving, setSaving] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -84,6 +86,8 @@ export function UsersClient() {
       teamShowAdmins: false,
       teamDepartments: [],
       canMultiAssign: false,
+      isActive: true,
+      isTechLead: false,
     });
     setShowPassword(true);
     setShowDialog(true);
@@ -111,6 +115,8 @@ export function UsersClient() {
           }))
         : [],
       canMultiAssign: !!u?.canMultiAssign,
+      isActive: u?.isActive !== false,
+      isTechLead: !!u?.isTechLead,
     });
     setShowPassword(false);
     setShowDialog(true);
@@ -143,6 +149,8 @@ export function UsersClient() {
         departmentId: form.departmentId || null,
         isSuperAdmin: form.isSuperAdmin,
         canMultiAssign: form.canMultiAssign,
+        isActive: form.isActive,
+        isTechLead: form.isTechLead,
         teamAccess: form.teamAccess,
         teamShowAdmins: form.teamAccess === 'OWN_DEPARTMENT' ? form.teamShowAdmins : false,
         teamDepartments:
@@ -262,6 +270,22 @@ export function UsersClient() {
                     <div className="space-y-2 min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <p className="font-medium text-lg">{u?.name ?? ''}</p>
+                        <span
+                          className={cn(
+                            'inline-flex items-center rounded-full px-2 py-0.5 text-xs',
+                            u?.isActive !== false
+                              ? 'bg-status-done/15 text-status-done'
+                              : 'bg-muted text-muted-foreground'
+                          )}
+                        >
+                          {u?.isActive !== false ? t('users.statusActive') : t('users.statusInactive')}
+                        </span>
+                        {u?.isTechLead && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-warning/15 px-2 py-0.5 text-xs text-warning">
+                            <Star className="h-3 w-3 fill-current" />
+                            {t('users.techLeadBadge')}
+                          </span>
+                        )}
                         {(u?.role === 'ADMIN' || u?.isSuperAdmin) && (
                           <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-xs text-amber-300">
                             <ShieldCheck className="h-3 w-3" />
@@ -471,6 +495,18 @@ export function UsersClient() {
                 </div>
               </div>
               <div className="space-y-2">
+                <Label>{t('users.statusLabel')}</Label>
+                <select
+                  className="w-full h-10 rounded-lg border border-input bg-background px-3 text-sm"
+                  value={form.isActive ? 'ACTIVE' : 'INACTIVE'}
+                  onChange={(e) => setForm({ ...form, isActive: e.target.value === 'ACTIVE' })}
+                >
+                  <option value="ACTIVE">{t('users.statusActive')}</option>
+                  <option value="INACTIVE">{t('users.statusInactive')}</option>
+                </select>
+                <p className="text-xs text-muted-foreground">{t('users.statusHint')}</p>
+              </div>
+              <div className="space-y-2">
                 <Label>{t('users.teamAccessLabel')}</Label>
                 <select
                   className="w-full h-10 rounded-lg border border-input bg-background px-3 text-sm"
@@ -576,6 +612,21 @@ export function UsersClient() {
                   </div>
                 </div>
               )}
+              <label className="flex items-start gap-3 rounded-lg border border-border p-3 cursor-pointer">
+                <input
+                  type="checkbox"
+                  className="mt-1"
+                  checked={form.isTechLead}
+                  onChange={(e) => setForm({ ...form, isTechLead: e.target.checked })}
+                />
+                <div>
+                  <p className="text-sm font-medium flex items-center gap-1.5">
+                    <Star className="h-3.5 w-3.5 text-warning" />
+                    {t('users.techLeadLabel')}
+                  </p>
+                  <p className="text-xs text-muted-foreground mt-0.5">{t('users.techLeadHint')}</p>
+                </div>
+              </label>
               <label className="flex items-start gap-3 rounded-lg border border-border p-3 cursor-pointer">
                 <input
                   type="checkbox"

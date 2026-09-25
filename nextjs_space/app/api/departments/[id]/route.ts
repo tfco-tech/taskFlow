@@ -6,19 +6,41 @@ import { prisma } from '@/lib/prisma';
 import { hasAdminAccess } from '@/lib/admin-access';
 import { publishLive } from '@/lib/live-events';
 
+const adminDepartmentSelect = {
+  id: true,
+  name: true,
+  slackChannelId: true,
+  forBuyerSlackRouting: true,
+  headId: true,
+  head: { select: { id: true, name: true, email: true } },
+  _count: { select: { employees: true, tasks: true } },
+  createdAt: true,
+  updatedAt: true,
+} as const;
+
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await auth();
   if (!session?.user || !hasAdminAccess(session.user as any)) {
     return NextResponse.json({ error: 'Доступ заборонено' }, { status: 403 });
   }
   const { id } = await params;
-  const { name, headId } = await req.json();
+  const { name, headId, slackChannelId, forBuyerSlackRouting } = await req.json();
+
+  const data: Record<string, unknown> = {};
+  if (name !== undefined) data.name = name;
+  if (headId !== undefined) data.headId = headId || null;
+  if (slackChannelId !== undefined) {
+    data.slackChannelId = typeof slackChannelId === 'string' ? slackChannelId.trim() : '';
+  }
+  if (forBuyerSlackRouting !== undefined) {
+    data.forBuyerSlackRouting = !!forBuyerSlackRouting;
+  }
 
   try {
     const dept = await prisma.department.update({
       where: { id },
-      data: { name, headId: headId || null },
-      include: { head: { select: { id: true, name: true, email: true } } },
+      data,
+      select: adminDepartmentSelect,
     });
     publishLive({ topic: 'departments', actorId: (session.user as any).id });
     publishLive({ topic: 'org', actorId: (session.user as any).id });

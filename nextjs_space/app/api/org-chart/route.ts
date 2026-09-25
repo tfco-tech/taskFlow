@@ -41,6 +41,7 @@ export async function GET() {
         role: true,
         departmentId: true,
         isSuperAdmin: true,
+        isActive: true,
       },
       orderBy: { name: 'asc' },
     }),

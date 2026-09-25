@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { FadeIn, Stagger, StaggerItem } from '@/components/ui/animate';
 import { Skeleton } from '@/components/ui/skeleton';
 import { PageHeader } from '@/components/layouts/page-header';
-import { Building2, Plus, Pencil, Trash2, Users } from 'lucide-react';
+import { Building2, Plus, Pencil, Trash2, Users, Copy } from 'lucide-react';
 import { toast } from 'sonner';
 import { useTranslation } from '@/context/locale-context';
 import { useLiveRefresh } from '@/context/live-updates-context';
@@ -23,6 +23,8 @@ export function DepartmentsClient() {
   const [editing, setEditing] = useState<any>(null);
   const [name, setName] = useState('');
   const [headId, setHeadId] = useState('');
+  const [slackChannelId, setSlackChannelId] = useState('');
+  const [forBuyerSlackRouting, setForBuyerSlackRouting] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const fetchData = useCallback(() => {
@@ -46,10 +48,29 @@ export function DepartmentsClient() {
   });
 
   function openCreate() {
-    setEditing(null); setName(''); setHeadId(''); setShowDialog(true);
+    setEditing(null);
+    setName('');
+    setHeadId('');
+    setSlackChannelId('');
+    setForBuyerSlackRouting(false);
+    setShowDialog(true);
   }
   function openEdit(dept: any) {
-    setEditing(dept); setName(dept?.name ?? ''); setHeadId(dept?.headId ?? ''); setShowDialog(true);
+    setEditing(dept);
+    setName(dept?.name ?? '');
+    setHeadId(dept?.headId ?? '');
+    setSlackChannelId(dept?.slackChannelId ?? '');
+    setForBuyerSlackRouting(!!dept?.forBuyerSlackRouting);
+    setShowDialog(true);
+  }
+
+  async function copyText(text: string, label: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast.success(t('users.copied', { label }));
+    } catch {
+      toast.error(t('common.error'));
+    }
   }
 
   async function handleSave(e: React.FormEvent) {
@@ -61,7 +82,12 @@ export function DepartmentsClient() {
       const res = await fetch(url, {
         method,
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, headId: headId || null }),
+        body: JSON.stringify({
+          name,
+          headId: headId || null,
+          slackChannelId: slackChannelId.trim(),
+          forBuyerSlackRouting,
+        }),
       });
       if (!res.ok) { const data = await res.json(); toast.error(data?.error ?? t('common.error')); return; }
       toast.success(editing ? t('departments.updated') : t('departments.created'));
@@ -106,11 +132,35 @@ export function DepartmentsClient() {
                 <Card>
                   <CardContent className="p-5">
                     <div className="flex items-start justify-between">
-                      <div>
-                        <h3 className="font-medium text-lg">{dept?.name ?? ''}</h3>
-                        <p className="text-sm text-muted-foreground mt-1">
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className="font-medium text-lg">{dept?.name ?? ''}</h3>
+                          {dept?.forBuyerSlackRouting && (
+                            <span className="inline-flex rounded-full bg-primary/15 px-2 py-0.5 text-xs text-primary">
+                              {t('departments.buyerRoutingBadge')}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-sm text-muted-foreground">
                           {t('common.headLabel')} {dept?.head?.name ?? t('common.notAssigned')}
                         </p>
+                        <div className="flex items-center gap-2 text-sm text-muted-foreground min-w-0">
+                          <span className="shrink-0">{t('departments.slackChannelIdLabel')}:</span>
+                          <code className="truncate rounded bg-muted px-1.5 py-0.5 text-xs">
+                            {dept?.slackChannelId || '—'}
+                          </code>
+                          {dept?.slackChannelId && (
+                            <Button
+                              size="icon-sm"
+                              variant="ghost"
+                              onClick={() =>
+                                copyText(dept.slackChannelId, t('departments.slackChannelIdLabel'))
+                              }
+                            >
+                              <Copy className="h-3.5 w-3.5" />
+                            </Button>
+                          )}
+                        </div>
                         <div className="flex gap-4 mt-2 text-xs text-muted-foreground">
                           <span className="flex items-center gap-1"><Users className="h-3 w-3" />{dept?._count?.employees ?? 0} {t('common.employeesShort')}</span>
                           <span>{dept?._count?.tasks ?? 0} {t('common.tasksShort')}</span>
@@ -142,6 +192,27 @@ export function DepartmentsClient() {
                   {users.filter((u: any) => u?.role === 'HEAD' || u?.role === 'ADMIN').map((u: any) => <option key={u?.id} value={u?.id}>{u?.name}</option>)}
                 </select>
               </div>
+              <div className="space-y-2">
+                <Label>{t('departments.slackChannelIdLabel')}</Label>
+                <Input
+                  value={slackChannelId}
+                  onChange={(e) => setSlackChannelId(e.target.value)}
+                  placeholder={t('departments.slackChannelIdPlaceholder')}
+                />
+                <p className="text-xs text-muted-foreground">{t('departments.slackChannelIdHint')}</p>
+              </div>
+              <label className="flex items-start gap-3 rounded-lg border border-border p-3 cursor-pointer">
+                <input
+                  type="checkbox"
+                  className="mt-1"
+                  checked={forBuyerSlackRouting}
+                  onChange={(e) => setForBuyerSlackRouting(e.target.checked)}
+                />
+                <div>
+                  <p className="text-sm font-medium">{t('departments.buyerRoutingLabel')}</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">{t('departments.buyerRoutingHint')}</p>
+                </div>
+              </label>
               <div className="flex justify-end gap-2">
                 <Button type="button" variant="outline" onClick={() => setShowDialog(false)}>{t('common.cancel')}</Button>
                 <Button type="submit" loading={saving}>{t('common.save')}</Button>
