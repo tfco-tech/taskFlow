@@ -161,20 +161,13 @@ function displaySub3(sub3: string): string {
   return sub3.trim() ? sub3.trim() : 'не указан';
 }
 
-/** Panel Slack name as `@Name` without space after @ (e.g. `@[MB] PN-106 (SL-1)`). */
-function buyerSlackAtName(buyer: DomainAlertBuyer): string {
-  const raw = String(buyer.slackName || buyer.login || '').trim();
-  const name = raw.replace(/^@\s*/, '').trim() || buyer.login.trim() || buyer.slackUserId;
-  return `@${name}`;
-}
-
 /**
- * Slack mrkdwn user mention that actually pings + shows panel Slack name.
- * Must be `<@U…|@Name>` — plain `@Name` text does not tag; broken labels
- * (e.g. space after @) render as raw markup.
+ * Slack user mention. Only `<@U…>` is valid — the `|label` form is NOT supported
+ * for users and shows up as raw text (e.g. `<@U123|@Name>`).
+ * Slack renders the member's workspace display name and notifies them.
  */
 function buyerMentionMrkdwn(buyer: DomainAlertBuyer): string {
-  return `<@${buyer.slackUserId}|${buyerSlackAtName(buyer)}>`;
+  return `<@${buyer.slackUserId}>`;
 }
 
 /** Slack mrkdwn text matching Domain Checker TG alert style (Russian labels as in TZ). */
@@ -187,23 +180,24 @@ export function buildDomainAlertMrkdwn(opts: {
   const lines: string[] = [];
 
   if (forAdmin) {
-    lines.push('❗ *Баер не определен* — повідомлення адміну');
+    lines.push(':exclamation: *Баер не определен* — повідомлення адміну');
   }
 
-  lines.push('⚠️ *ДОМЕН НЕ РАБОТАЕТ*');
-  lines.push(`🌐 *Домен:* ${data.domain.name}`);
-  lines.push(`🆔 *кампании:* ${displayOrQuestion(data.campaign.id)}`);
-  lines.push(`🆔 *ID акаунта:* ${displayOrQuestion(data.campaign.acc)}`);
-  lines.push(`🏷 *Метка баера (sub3):* ${displaySub3(data.campaign.sub3)}`);
+  lines.push(':warning: *ДОМЕН НЕ РАБОТАЕТ*');
+  lines.push(`:globe_with_meridians: *Домен:* ${data.domain.name}`);
+  lines.push(`:id: *кампании:* ${displayOrQuestion(data.campaign.id)}`);
+  lines.push(`:id: *ID акаунта:* ${displayOrQuestion(data.campaign.acc)}`);
+  lines.push(`:label: *Метка баера (sub3):* ${displaySub3(data.campaign.sub3)}`);
 
   if (buyer) {
-    lines.push(`👤 ${buyerMentionMrkdwn(buyer)}`);
+    // Renders as clickable @DisplayName in Slack and tags the user.
+    lines.push(`:bust_in_silhouette: ${buyerMentionMrkdwn(buyer)}`);
   } else {
-    lines.push('👤 не указан');
+    lines.push(':bust_in_silhouette: не указан');
   }
 
   if (data.check.detail?.trim()) {
-    lines.push(`📋 *Деталь:* ${data.check.detail.trim()}`);
+    lines.push(`:clipboard: *Деталь:* ${data.check.detail.trim()}`);
   }
 
   return lines.join('\n');
@@ -226,12 +220,8 @@ export async function deliverDomainAlert(opts: {
       text: { type: 'mrkdwn', text },
     },
   ];
-  // Plain fallback for push notifications: show @SlackName, not raw <@U…|…> markup.
-  const fallback = text
-    .replace(/\*/g, '')
-    .replace(/<@(U[A-Z0-9]+)(?:\|([^>]+))?>/g, (_m, _id, label) =>
-      label?.trim() ? label.trim() : '@user',
-    );
+  // Notification preview: strip bold markers; keep <@U…> so Slack can still resolve the mention.
+  const fallback = text.replace(/\*/g, '');
 
   if (buyer) {
     const [channelOk, dmOk] = await Promise.all([
