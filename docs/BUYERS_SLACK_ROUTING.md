@@ -81,7 +81,7 @@ Authorization: Bearer <BUYERS_SLACK_ROUTING_TOKEN>
 | `domain.keitaro_domain_id` | ні | number \| null |
 | `campaign.id` | ні | number \| string \| `"?"` |
 | `campaign.acc` | ні | Keitaro sub_id_2 |
-| `check.detail` | ні | Код помилки / короткий опис |
+| `check.detail` | ні | Технічний код помилки; у Slack показується **зрозумілий текст російською** (напр. `ECONNABORTED` → «Соединение оборвалось во время проверки») |
 
 Один HTTP-запит = один алерт на пару (domain + campaign). Кілька кампаній на домен → кілька запитів підряд.
 

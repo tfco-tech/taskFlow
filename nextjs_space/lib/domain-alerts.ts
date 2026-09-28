@@ -161,6 +161,52 @@ function displaySub3(sub3: string): string {
   return sub3.trim() ? sub3.trim() : 'не указан';
 }
 
+/** Map technical check.detail codes to plain Russian for buyers. */
+const CHECK_DETAIL_RU: Record<string, string> = {
+  ENOTFOUND: 'Домен не найден в DNS (сайт не открывается по этому адресу)',
+  ETIMEDOUT: 'Сервер не ответил вовремя (таймаут)',
+  ECONNABORTED: 'Соединение оборвалось во время проверки',
+  ECONNREFUSED: 'Сервер отклонил соединение',
+  ECONNRESET: 'Соединение было разорвано сервером',
+  EHOSTUNREACH: 'Хост недоступен',
+  ENETUNREACH: 'Сеть недоступна',
+  EAI_AGAIN: 'Временная ошибка DNS (повторите позже)',
+  CERT_HAS_EXPIRED: 'SSL-сертификат сайта истёк',
+  UNABLE_TO_VERIFY_LEAF_SIGNATURE: 'Не удалось проверить SSL-сертификат сайта',
+  DEPTH_ZERO_SELF_SIGNED_CERT: 'Самоподписанный SSL-сертификат (недоверенный)',
+  ERR_TLS_CERT_ALTNAME_INVALID: 'SSL-сертификат не соответствует домену',
+  CERT_UNTRUSTED: 'SSL-сертификат не доверен',
+};
+
+function humanizeCheckDetail(detail: string): string {
+  const raw = detail.trim();
+  if (!raw) return raw;
+
+  const upper = raw.toUpperCase();
+  if (CHECK_DETAIL_RU[upper]) return CHECK_DETAIL_RU[upper];
+
+  // Node often sends "Error: ENOTFOUND ..." or "getaddrinfo ENOTFOUND host"
+  for (const [code, message] of Object.entries(CHECK_DETAIL_RU)) {
+    if (upper.includes(code)) return message;
+  }
+
+  const httpMatch = /(?:HTTP\s*)?([1-5]\d{2})\b/i.exec(raw);
+  if (httpMatch) {
+    const code = Number(httpMatch[1]);
+    if (code >= 500) return `Ошибка на стороне сервера сайта (HTTP ${code})`;
+    if (code === 404) return `Страница не найдена (HTTP ${code})`;
+    if (code === 403) return `Доступ запрещён (HTTP ${code})`;
+    if (code === 401) return `Требуется авторизация (HTTP ${code})`;
+    if (code >= 400) return `Ошибка ответа сайта (HTTP ${code})`;
+  }
+
+  if (/ssl|tls|certificate/i.test(raw)) {
+    return 'Проблема с SSL-сертификатом сайта';
+  }
+
+  return `Техническая ошибка: ${raw}`;
+}
+
 /**
  * Slack user mention. Only `<@U…>` is valid — the `|label` form is NOT supported
  * for users and shows up as raw text (e.g. `<@U123|@Name>`).
@@ -180,7 +226,7 @@ export function buildDomainAlertMrkdwn(opts: {
   const lines: string[] = [];
 
   if (forAdmin) {
-    lines.push(':exclamation: *Баер не определен* — повідомлення адміну');
+    lines.push(':exclamation: *Баер не определен* — сообщение админу');
   }
 
   lines.push(':warning: *ДОМЕН НЕ РАБОТАЕТ*');
@@ -197,7 +243,7 @@ export function buildDomainAlertMrkdwn(opts: {
   }
 
   if (data.check.detail?.trim()) {
-    lines.push(`:clipboard: *Деталь:* ${data.check.detail.trim()}`);
+    lines.push(`:clipboard: *Деталь:* ${humanizeCheckDetail(data.check.detail)}`);
   }
 
   return lines.join('\n');
