@@ -9,11 +9,19 @@ import { nameFromLogin, normalizeLogin } from '@/lib/user-display-name';
 import { normalizeSlackName } from '@/lib/slack-name';
 import { publishLive } from '@/lib/live-events';
 import { parseTeamAccess, parseTeamDepartmentGrants, type TeamDepartmentGrant } from '@/lib/team-access';
+import { parseTaskDepartmentIds, syncUserTaskDepartments } from '@/lib/task-department-access';
 
 const teamDepartmentsSelect = {
   select: {
     departmentId: true,
     visibility: true,
+    department: { select: { id: true, name: true } },
+  },
+} as const;
+
+const taskDepartmentsSelect = {
+  select: {
+    departmentId: true,
     department: { select: { id: true, name: true } },
   },
 } as const;
@@ -43,6 +51,7 @@ const adminUserSelect = {
   isSuperAdmin: true,
   updatedAt: true,
   teamDepartments: teamDepartmentsSelect,
+  taskDepartments: taskDepartmentsSelect,
 } as const;
 
 async function syncTeamDepartments(userId: string, grants: TeamDepartmentGrant[]) {
@@ -80,7 +89,7 @@ export async function GET() {
   } catch (e: any) {
     console.error('GET /api/users', e);
     const msg = String(e?.message ?? '');
-    if (msg.includes('Unknown field') || msg.includes('UserTeamDepartment')) {
+    if (msg.includes('Unknown field') || msg.includes('UserTeamDepartment') || msg.includes('UserTaskDepartment')) {
       return NextResponse.json(
         { error: 'База не синхронізована. Зупиніть dev-сервер і виконайте: npm run db:migrate' },
         { status: 503 },
@@ -111,6 +120,7 @@ export async function POST(req: NextRequest) {
       teamAccess,
       teamShowAdmins,
       teamDepartments,
+      taskDepartments,
       canMultiAssign,
       isActive,
       isTechLead,
@@ -127,6 +137,7 @@ export async function POST(req: NextRequest) {
             (g) => g.departmentId !== (departmentId || null),
           )
         : [];
+    const taskDeptIds = parseTaskDepartmentIds(taskDepartments) ?? [];
 
     if (
       !normalizedLogin ||
@@ -143,6 +154,9 @@ export async function POST(req: NextRequest) {
     }
     if (teamDepartments !== undefined && parseTeamDepartmentGrants(teamDepartments) === null) {
       return NextResponse.json({ error: 'Невірний список доступів до відділів' }, { status: 400 });
+    }
+    if (taskDepartments !== undefined && parseTaskDepartmentIds(taskDepartments) === null) {
+      return NextResponse.json({ error: 'Невірний список доступів до задач по відділах' }, { status: 400 });
     }
 
     const [existingLogin, existingEmail] = await Promise.all([
@@ -186,6 +200,7 @@ export async function POST(req: NextRequest) {
 
     try {
       await syncTeamDepartments(user.id, grants);
+      await syncUserTaskDepartments(user.id, taskDeptIds);
     } catch (err: any) {
       if (err?.message === 'DEPARTMENT_NOT_FOUND') {
         await prisma.user.delete({ where: { id: user.id } }).catch(() => undefined);
@@ -205,7 +220,7 @@ export async function POST(req: NextRequest) {
   } catch (e: any) {
     console.error('POST /api/users', e);
     const msg = String(e?.message ?? '');
-    if (msg.includes('Unknown argument') || msg.includes('Unknown field') || msg.includes('UserTeamDepartment')) {
+    if (msg.includes('Unknown argument') || msg.includes('Unknown field') || msg.includes('UserTeamDepartment') || msg.includes('UserTaskDepartment')) {
       return NextResponse.json(
         { error: 'База не синхронізована. Зупиніть dev-сервер і виконайте: npm run db:migrate' },
         { status: 503 },

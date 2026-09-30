@@ -1,5 +1,10 @@
 import { hasAdminAccess } from '@/lib/admin-access';
 import { assignedToUserFilter } from '@/lib/task-assignees';
+import {
+  buildGrantedDeptTaskListFilter,
+  loadUserTaskViewDepartmentIds,
+  mergeTaskOrFilters,
+} from '@/lib/task-department-access';
 
 export type TaskAccessUser = {
   id: string;
@@ -7,22 +12,40 @@ export type TaskAccessUser = {
   departmentId: string | null;
   isSuperAdmin?: boolean;
   canMultiAssign?: boolean;
+  /** Extra departments whose tasks this user may view (project manager grants). */
+  taskViewDepartmentIds?: string[];
 };
 
-export function taskAccessUserFromSession(sessionUser: {
-  id: string;
-  role: string;
-  departmentId?: string | null;
-  isSuperAdmin?: boolean;
-  canMultiAssign?: boolean;
-}): TaskAccessUser {
+export function taskAccessUserFromSession(
+  sessionUser: {
+    id: string;
+    role: string;
+    departmentId?: string | null;
+    isSuperAdmin?: boolean;
+    canMultiAssign?: boolean;
+  },
+  taskViewDepartmentIds: string[] = [],
+): TaskAccessUser {
   return {
     id: sessionUser.id,
     role: sessionUser.role,
     departmentId: sessionUser.departmentId ?? null,
     isSuperAdmin: !!sessionUser.isSuperAdmin,
     canMultiAssign: !!sessionUser.canMultiAssign,
+    taskViewDepartmentIds,
   };
+}
+
+/** Loads department task-view grants from DB (not stored in JWT). */
+export async function resolveTaskAccessUser(sessionUser: {
+  id: string;
+  role: string;
+  departmentId?: string | null;
+  isSuperAdmin?: boolean;
+  canMultiAssign?: boolean;
+}): Promise<TaskAccessUser> {
+  const taskViewDepartmentIds = await loadUserTaskViewDepartmentIds(sessionUser.id);
+  return taskAccessUserFromSession(sessionUser, taskViewDepartmentIds);
 }
 
 export type TaskAccessRecord = {
@@ -45,6 +68,14 @@ function isTaskAssignee(userId: string, task: TaskAccessRecord): boolean {
   return false;
 }
 
+function hasGrantedDepartmentView(user: TaskAccessUser, task: TaskAccessRecord): boolean {
+  const ids = user.taskViewDepartmentIds;
+  if (!ids?.length) return false;
+  if (task.departmentId && ids.includes(task.departmentId)) return true;
+  if (task.originDepartmentId && ids.includes(task.originDepartmentId)) return true;
+  return false;
+}
+
 export function getTaskAccess(user: TaskAccessUser, task: TaskAccessRecord) {
   const isAdmin = hasAdminAccess(user);
   const isExecutingHead = user.role === 'HEAD' && !!user.departmentId && task.departmentId === user.departmentId;
@@ -55,7 +86,8 @@ export function getTaskAccess(user: TaskAccessUser, task: TaskAccessRecord) {
   const isAssignee = isTaskAssignee(user.id, task);
   const isCreator = task.creatorId === user.id;
   const canManage = isAdmin || isExecutingHead || isOriginHead;
-  const canView = canManage || isAssignee || isCreator || canClaim;
+  const grantedView = hasGrantedDepartmentView(user, task);
+  const canView = canManage || isAssignee || isCreator || canClaim || grantedView;
   const canEdit = canManage || isCreator;
   const canChangeStatus = canManage || isAssignee || isCreator;
   const canUpload = canManage || isAssignee || isCreator;
@@ -78,6 +110,7 @@ export function getTaskAccess(user: TaskAccessUser, task: TaskAccessRecord) {
     isCreator,
     isCreatorOnly: isCreator && !isAssignee && !canManage,
     isUnclaimedPool: isPool,
+    isGrantedView: grantedView && !canManage && !isAssignee && !isCreator,
   };
 }
 
@@ -136,4 +169,32 @@ export function buildEmployeeTaskListFilter(userId: string, scope: string | null
       { creatorId: userId },
     ],
   };
+}
+
+/**
+ * Role list filter plus optional department view grants.
+ * Grants apply only to broad scopes (not assigned/created/incoming/outgoing).
+ */
+export function buildRoleTaskListFilter(opts: {
+  role: string;
+  userId: string;
+  departmentId: string | null;
+  scope: string | null;
+  grantedDepartmentIds: string[];
+}): Record<string, unknown> {
+  const { role, userId, departmentId, scope, grantedDepartmentIds } = opts;
+  const broadScope = !scope || scope === 'dept';
+  const applyGrants = broadScope && grantedDepartmentIds.length > 0;
+  const grantFilter = applyGrants ? buildGrantedDeptTaskListFilter(grantedDepartmentIds) : null;
+
+  if (role === 'EMPLOYEE') {
+    return mergeTaskOrFilters(buildEmployeeTaskListFilter(userId, scope), grantFilter);
+  }
+  if (role === 'HEAD' && departmentId) {
+    return mergeTaskOrFilters(buildHeadTaskListFilter(departmentId, userId, scope), grantFilter);
+  }
+  if (grantFilter) {
+    return mergeTaskOrFilters(buildEmployeeTaskListFilter(userId, scope), grantFilter);
+  }
+  return buildEmployeeTaskListFilter(userId, scope);
 }

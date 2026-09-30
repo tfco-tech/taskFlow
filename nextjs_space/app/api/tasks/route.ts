@@ -4,10 +4,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/auth';
 import { prisma } from '@/lib/prisma';
 import {
-  buildEmployeeTaskListFilter,
-  buildHeadTaskListFilter,
+  buildRoleTaskListFilter,
   getTaskAccess,
-  taskAccessUserFromSession,
+  resolveTaskAccessUser,
 } from '@/lib/task-access';
 import { hasAdminAccess } from '@/lib/admin-access';
 import { NOTIFICATION_TYPES, notifyTaskStakeholders, taskNotifySnapshot } from '@/lib/notifications';
@@ -19,6 +18,7 @@ import {
   userCanMultiAssign,
 } from '@/lib/task-assignees';
 import { getTaskAssigneeIds, replaceTaskAssignees } from '@/lib/task-assignees-db';
+import { loadUserTaskViewDepartmentIds } from '@/lib/task-department-access';
 
 export async function GET(req: NextRequest) {
   const session = await auth();
@@ -55,12 +55,25 @@ export async function GET(req: NextRequest) {
     const isSuperAdmin = !!(session.user as any).isSuperAdmin;
     if (isSuperAdmin && role !== 'ADMIN' && myDept && scope) {
       const headScope = scope === 'dept' ? null : scope;
-      Object.assign(where, buildHeadTaskListFilter(myDept, myId, headScope));
+      Object.assign(where, buildRoleTaskListFilter({
+        role: 'HEAD',
+        userId: myId,
+        departmentId: myDept,
+        scope: headScope,
+        grantedDepartmentIds: await loadUserTaskViewDepartmentIds(myId),
+      }));
     }
-  } else if (role === 'EMPLOYEE') {
-    Object.assign(where, buildEmployeeTaskListFilter(myId, scope));
-  } else if (role === 'HEAD' && myDept) {
-    Object.assign(where, buildHeadTaskListFilter(myDept, myId, scope));
+  } else {
+    Object.assign(
+      where,
+      buildRoleTaskListFilter({
+        role,
+        userId: myId,
+        departmentId: myDept ?? null,
+        scope,
+        grantedDepartmentIds: await loadUserTaskViewDepartmentIds(myId),
+      }),
+    );
   }
 
   if (assigneeId) {
@@ -91,7 +104,7 @@ export async function POST(req: NextRequest) {
   const myId = (session.user as any).id;
   const myDept = (session.user as any).departmentId;
   const isAdminUser = hasAdminAccess(session.user as any);
-  const accessUser = taskAccessUserFromSession(session.user as any);
+  const accessUser = await resolveTaskAccessUser(session.user as any);
   const canMulti = userCanMultiAssign(session.user as any);
 
   const body = await req.json();

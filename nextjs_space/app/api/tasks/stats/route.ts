@@ -4,6 +4,8 @@ import { NextResponse } from 'next/server';
 import { auth } from '@/auth';
 import { prisma } from '@/lib/prisma';
 import { hasAdminAccess } from '@/lib/admin-access';
+import { buildRoleTaskListFilter } from '@/lib/task-access';
+import { loadUserTaskViewDepartmentIds } from '@/lib/task-department-access';
 
 export async function GET() {
   const session = await auth();
@@ -11,21 +13,21 @@ export async function GET() {
 
   const role = (session.user as any).role;
   const myId = (session.user as any).id;
+  const myDept = (session.user as any).departmentId ?? null;
   const where: any = {};
   if (hasAdminAccess(session.user as any)) {
     // all tasks
-  } else if (role === 'EMPLOYEE') {
-    where.OR = [
-      { assigneeId: myId },
-      { assignees: { some: { userId: myId } } },
-      { creatorId: myId },
-    ];
-  } else if (role === 'HEAD') {
-    const myDept = (session.user as any).departmentId;
-    where.OR = [
-      { departmentId: myDept },
-      { departmentId: null, assigneeId: null },
-    ];
+  } else {
+    Object.assign(
+      where,
+      buildRoleTaskListFilter({
+        role,
+        userId: myId,
+        departmentId: myDept,
+        scope: null,
+        grantedDepartmentIds: await loadUserTaskViewDepartmentIds(myId),
+      }),
+    );
   }
 
   const statuses = ['TODO', 'NEW', 'IN_PROGRESS', 'REVIEW', 'DONE', 'REJECTED', 'PROBLEM'] as const;

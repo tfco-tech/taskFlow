@@ -40,6 +40,7 @@ export function UsersClient() {
     teamAccess: 'FULL',
     teamShowAdmins: false,
     teamDepartments: [] as { departmentId: string; visibility: string }[],
+    taskDepartments: [] as string[],
     canMultiAssign: false,
     isActive: true,
     isTechLead: false,
@@ -85,6 +86,7 @@ export function UsersClient() {
       teamAccess: 'FULL',
       teamShowAdmins: false,
       teamDepartments: [],
+      taskDepartments: [],
       canMultiAssign: false,
       isActive: true,
       isTechLead: false,
@@ -113,6 +115,9 @@ export function UsersClient() {
             departmentId: g.departmentId,
             visibility: g.visibility === 'HEADS_ONLY' ? 'HEADS_ONLY' : 'FULL',
           }))
+        : [],
+      taskDepartments: Array.isArray(u?.taskDepartments)
+        ? u.taskDepartments.map((g: { departmentId: string }) => g.departmentId).filter(Boolean)
         : [],
       canMultiAssign: !!u?.canMultiAssign,
       isActive: u?.isActive !== false,
@@ -157,6 +162,7 @@ export function UsersClient() {
           form.teamAccess === 'OWN_DEPARTMENT'
             ? form.teamDepartments.filter((g) => g.departmentId !== form.departmentId)
             : [],
+        taskDepartments: form.taskDepartments,
       };
       if (editing) {
         body.name = form.name;
@@ -382,6 +388,11 @@ export function UsersClient() {
                             </span>
                           )}
                         </div>
+                        {Array.isArray(u?.taskDepartments) && u.taskDepartments.length > 0 && (
+                          <div className="sm:col-span-2 text-primary">
+                            {t('users.taskDepartmentsBadge', { count: String(u.taskDepartments.length) })}
+                          </div>
+                        )}
                         {u?.createdAt && (
                           <div className="sm:col-span-2 text-xs">
                             {t('users.createdAt')}: <SafeDate date={u.createdAt} options={{ dateStyle: 'medium', timeStyle: 'short' }} />
@@ -403,7 +414,7 @@ export function UsersClient() {
 
       {showDialog && (
         <Dialog open onOpenChange={() => setShowDialog(false)}>
-          <DialogContent className="max-w-md">
+          <DialogContent className="max-h-[calc(100dvh-1.5rem)] max-w-md overflow-y-auto overscroll-contain sm:max-h-[calc(100dvh-2rem)]">
             <DialogHeader><DialogTitle>{editing ? t('users.editUser') : t('users.newUser')}</DialogTitle></DialogHeader>
             <form onSubmit={handleSave} className="space-y-4">
               {editing && (
@@ -612,6 +623,45 @@ export function UsersClient() {
                   </div>
                 </div>
               )}
+              <div className="space-y-2 rounded-lg border border-border p-3">
+                <div>
+                  <p className="text-sm font-medium">{t('users.taskDepartmentsLabel')}</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">{t('users.taskDepartmentsHint')}</p>
+                </div>
+                <div className="max-h-48 space-y-2 overflow-y-auto">
+                  {departments.map((d: { id: string; name: string }) => {
+                    const checked = form.taskDepartments.includes(d.id);
+                    return (
+                      <label
+                        key={d.id}
+                        className="flex items-center gap-2 rounded-md border border-border/60 px-2 py-1.5 cursor-pointer"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={(e) => {
+                            if (e.target.checked) {
+                              setForm({
+                                ...form,
+                                taskDepartments: [...form.taskDepartments.filter((id) => id !== d.id), d.id],
+                              });
+                            } else {
+                              setForm({
+                                ...form,
+                                taskDepartments: form.taskDepartments.filter((id) => id !== d.id),
+                              });
+                            }
+                          }}
+                        />
+                        <span className="truncate text-sm">{d.name}</span>
+                      </label>
+                    );
+                  })}
+                  {departments.length === 0 && (
+                    <p className="text-xs text-muted-foreground">{t('users.taskDepartmentsEmpty')}</p>
+                  )}
+                </div>
+              </div>
               <label className="flex items-start gap-3 rounded-lg border border-border p-3 cursor-pointer">
                 <input
                   type="checkbox"

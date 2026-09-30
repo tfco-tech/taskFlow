@@ -80,6 +80,7 @@ model User {
   authoredNews News[] @relation("NewsAuthor")
   newsReads    NewsRead[]
   teamDepartments UserTeamDepartment[]
+  taskDepartments UserTaskDepartment[]
 
   accounts Account[]
   sessions Session[]
@@ -92,6 +93,17 @@ model UserTeamDepartment {
   visibility   TeamDepartmentVisibility @default(FULL)
   user         User                     @relation(fields: [userId], references: [id], onDelete: Cascade)
   department   Department               @relation(fields: [departmentId], references: [id], onDelete: Cascade)
+
+  @@id([userId, departmentId])
+}
+
+/// Extra departments whose tasks the user may view (e.g. project manager oversight).
+/// Does not grant claim/manage rights — only list and detail view.
+model UserTaskDepartment {
+  userId       String
+  departmentId String
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  department   Department @relation(fields: [departmentId], references: [id], onDelete: Cascade)
 
   @@id([userId, departmentId])
 }
@@ -145,6 +157,7 @@ model Department {
   teamProducts   TeamProductDepartment[]
   newsLinks      NewsDepartment[]
   teamUserAccess UserTeamDepartment[]
+  taskUserAccess UserTaskDepartment[]
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 }

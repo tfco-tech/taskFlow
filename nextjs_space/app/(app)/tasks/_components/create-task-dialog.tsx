@@ -145,8 +145,8 @@ export function CreateTaskDialog({ onClose, onCreated, parentId, user }: Props) 
 
   return (
     <Dialog open onOpenChange={onClose}>
-      <DialogContent className="max-w-lg">
-        <DialogHeader>
+      <DialogContent className="flex max-h-[calc(100dvh-1.5rem)] max-w-lg flex-col gap-0 overflow-hidden p-0 sm:max-h-[calc(100dvh-2rem)]">
+        <DialogHeader className="shrink-0 space-y-1.5 border-b border-border px-6 py-4 pr-12 text-left">
           <DialogTitle>{parentId ? t('tasks.create.newSubtask') : t('tasks.create.newTask')}</DialogTitle>
           <p className="text-sm text-muted-foreground">
             {isEmployeeSubtask
@@ -156,7 +156,8 @@ export function CreateTaskDialog({ onClose, onCreated, parentId, user }: Props) 
                 : t('tasks.create.subtitle')}
           </p>
         </DialogHeader>
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-6 py-4 [-webkit-overflow-scrolling:touch]">
           <div className="space-y-2"><Label>{t('tasks.create.titleLabel')}</Label><Input value={title} onChange={e => setTitle(e.target.value)} placeholder={t('tasks.create.titlePlaceholder')} required /></div>
           <div className="space-y-2">
             <Label>{t('tasks.create.descriptionLabel')}</Label>
@@ -284,8 +285,9 @@ export function CreateTaskDialog({ onClose, onCreated, parentId, user }: Props) 
             uploadLabel={t('common.upload')}
             emptyLabel={t('tasks.create.noAttachmentsYet')}
           />
+          </div>
 
-          <div className="flex justify-end gap-2">
+          <div className="flex shrink-0 justify-end gap-2 border-t border-border bg-background px-6 py-4">
             <Button type="button" variant="outline" onClick={onClose}>{t('common.cancel')}</Button>
             <Button type="submit" loading={loading}>{t('common.create')}</Button>
           </div>

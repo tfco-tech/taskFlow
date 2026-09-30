@@ -218,6 +218,29 @@ async function main() {
     `);
   }
 
+  const taskDeptTable = await prisma.$queryRawUnsafe<{ exists: boolean }[]>(`
+    SELECT EXISTS (
+      SELECT 1
+      FROM information_schema.tables
+      WHERE table_schema = 'public'
+        AND table_name = 'UserTaskDepartment'
+    ) AS "exists"
+  `);
+  if (!taskDeptTable[0]?.exists) {
+    console.log('Creating UserTaskDepartment table...');
+    await prisma.$executeRawUnsafe(`
+      CREATE TABLE "UserTaskDepartment" (
+        "userId" TEXT NOT NULL,
+        "departmentId" TEXT NOT NULL,
+        CONSTRAINT "UserTaskDepartment_pkey" PRIMARY KEY ("userId","departmentId"),
+        CONSTRAINT "UserTaskDepartment_userId_fkey"
+          FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+        CONSTRAINT "UserTaskDepartment_departmentId_fkey"
+          FOREIGN KEY ("departmentId") REFERENCES "Department"("id") ON DELETE CASCADE ON UPDATE CASCADE
+      )
+    `);
+  }
+
   const taskAssigneeExists = await prisma.$queryRawUnsafe<{ exists: boolean }[]>(`
     SELECT EXISTS (
       SELECT 1 FROM information_schema.tables

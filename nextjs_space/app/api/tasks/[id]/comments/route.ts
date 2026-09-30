@@ -4,7 +4,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/auth';
 import { prisma } from '@/lib/prisma';
 import { getFileUrl } from '@/lib/file-storage';
-import { getTaskAccess, taskAccessUserFromSession } from '@/lib/task-access';
+import { getTaskAccess, resolveTaskAccessUser } from '@/lib/task-access';
 import { NOTIFICATION_TYPES, notifyTaskStakeholders, taskNotifySnapshot } from '@/lib/notifications';
 import { resolveMentionUserIds } from '@/lib/mentions-server';
 
@@ -29,7 +29,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const task = await prisma.task.findUnique({ where: { id } });
   if (!task) return NextResponse.json({ error: 'Задачу не знайдено' }, { status: 404 });
 
-  const access = getTaskAccess(taskAccessUserFromSession(session.user as any), task);
+  const access = getTaskAccess(await resolveTaskAccessUser(session.user as any), task);
   if (!access.canView) {
     return NextResponse.json({ error: 'Доступ заборонено' }, { status: 403 });
   }

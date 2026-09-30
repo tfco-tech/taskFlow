@@ -10,6 +10,7 @@ import { normalizeLogin } from '@/lib/user-display-name';
 import { normalizeSlackName } from '@/lib/slack-name';
 import { publishLive } from '@/lib/live-events';
 import { parseTeamAccess, parseTeamDepartmentGrants, type TeamDepartmentGrant } from '@/lib/team-access';
+import { parseTaskDepartmentIds, syncUserTaskDepartments } from '@/lib/task-department-access';
 
 const adminUserSelect = {
   id: true,
@@ -34,6 +35,12 @@ const adminUserSelect = {
     select: {
       departmentId: true,
       visibility: true,
+      department: { select: { id: true, name: true } },
+    },
+  },
+  taskDepartments: {
+    select: {
+      departmentId: true,
       department: { select: { id: true, name: true } },
     },
   },
@@ -81,6 +88,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     teamAccess,
     teamShowAdmins,
     teamDepartments,
+    taskDepartments,
     canMultiAssign,
     isActive,
     isTechLead,
@@ -110,6 +118,9 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
 
   if (teamDepartments !== undefined && parseTeamDepartmentGrants(teamDepartments) === null) {
     return NextResponse.json({ error: 'Невірний список доступів до відділів' }, { status: 400 });
+  }
+  if (taskDepartments !== undefined && parseTaskDepartmentIds(taskDepartments) === null) {
+    return NextResponse.json({ error: 'Невірний список доступів до задач по відділах' }, { status: 400 });
   }
 
   try {
@@ -170,6 +181,17 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
         await prisma.userTeamDepartment.deleteMany({
           where: { userId: id, departmentId: ownDeptId },
         });
+      }
+    }
+
+    if (taskDepartments !== undefined) {
+      try {
+        await syncUserTaskDepartments(id, parseTaskDepartmentIds(taskDepartments) ?? []);
+      } catch (err: any) {
+        if (err?.message === 'DEPARTMENT_NOT_FOUND') {
+          return NextResponse.json({ error: 'Один або кілька відділів не знайдено' }, { status: 400 });
+        }
+        throw err;
       }
     }
 

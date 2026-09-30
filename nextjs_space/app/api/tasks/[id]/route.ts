@@ -4,7 +4,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/auth';
 import { prisma } from '@/lib/prisma';
 import { getFileUrl } from '@/lib/file-storage';
-import { getTaskAccess, taskAccessUserFromSession } from '@/lib/task-access';
+import { getTaskAccess, resolveTaskAccessUser } from '@/lib/task-access';
 import { hasAdminAccess } from '@/lib/admin-access';
 import {
   NOTIFICATION_TYPES,
@@ -59,7 +59,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   if (!task) return NextResponse.json({ error: 'Задачу не знайдено' }, { status: 404 });
 
   const assigneeIds = task.assignees.map((a) => a.userId);
-  const access = getTaskAccess(taskAccessUserFromSession(session.user as any), {
+  const access = getTaskAccess(await resolveTaskAccessUser(session.user as any), {
     ...task,
     assigneeIds,
   });
@@ -96,7 +96,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   if (!existing) return NextResponse.json({ error: 'Задачу не знайдено' }, { status: 404 });
 
   const existingAssigneeIds = await getTaskAssigneeIds(id);
-  const accessUser = taskAccessUserFromSession(session.user as any);
+  const accessUser = await resolveTaskAccessUser(session.user as any);
   const access = getTaskAccess(accessUser, { ...existing, assigneeIds: existingAssigneeIds });
 
   const wantsClaim =
@@ -313,7 +313,7 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
   const existing = await prisma.task.findUnique({ where: { id } });
   if (!existing) return NextResponse.json({ error: 'Задачу не знайдено' }, { status: 404 });
 
-  const access = getTaskAccess(taskAccessUserFromSession(session.user as any), existing);
+  const access = getTaskAccess(await resolveTaskAccessUser(session.user as any), existing);
 
   if (!access.canDelete) {
     return NextResponse.json({ error: 'Доступ заборонено' }, { status: 403 });
