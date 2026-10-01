@@ -5,11 +5,13 @@ import { auth } from '@/auth';
 import { prisma } from '@/lib/prisma';
 import { hasAdminAccess } from '@/lib/admin-access';
 import { publishLive } from '@/lib/live-events';
+import { normalizeSlackListId } from '@/lib/slack-lists';
 
 const adminDepartmentSelect = {
   id: true,
   name: true,
   slackChannelId: true,
+  slackListId: true,
   forBuyerSlackRouting: true,
   headId: true,
   head: { select: { id: true, name: true, email: true } },
@@ -24,13 +26,17 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     return NextResponse.json({ error: 'Доступ заборонено' }, { status: 403 });
   }
   const { id } = await params;
-  const { name, headId, slackChannelId, forBuyerSlackRouting } = await req.json();
+  const { name, headId, slackChannelId, slackListId, forBuyerSlackRouting } = await req.json();
 
   const data: Record<string, unknown> = {};
   if (name !== undefined) data.name = name;
   if (headId !== undefined) data.headId = headId || null;
   if (slackChannelId !== undefined) {
     data.slackChannelId = typeof slackChannelId === 'string' ? slackChannelId.trim() : '';
+  }
+  if (slackListId !== undefined) {
+    data.slackListId =
+      typeof slackListId === 'string' ? normalizeSlackListId(slackListId) : '';
   }
   if (forBuyerSlackRouting !== undefined) {
     data.forBuyerSlackRouting = !!forBuyerSlackRouting;

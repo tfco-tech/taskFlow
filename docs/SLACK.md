@@ -10,6 +10,8 @@ In-app notifications are also sent as **direct messages** in Slack to each recip
    - `chat:write`
    - `im:write`
    - `users:read` (optional, for debugging)
+   - `lists:read` + `lists:write` (domain alerts → Slack List rows)
+   - `files:read` (optional; helps resolve List column schema via `files.info`)
 4. **Install to Workspace** and copy the **Bot User OAuth Token** (`xoxb-...`).
 5. **App Home** → under **Show Tabs** enable **Messages Tab** (required for DMs).  
    Optionally check *Allow users to send Slash commands and messages from the messages tab*.  

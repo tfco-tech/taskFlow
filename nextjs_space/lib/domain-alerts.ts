@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/prisma';
-import { isSlackConfigured, postSlackMessage, sendSlackDm } from '@/lib/slack';
+import { isSlackConfigured, sendSlackDm } from '@/lib/slack';
+import { appendDomainAlertListItem, normalizeSlackListId } from '@/lib/slack-lists';
 import { formatSlackName } from '@/lib/slack-name';
 
 export type DomainAlertPayload = {
@@ -25,7 +26,7 @@ export type DomainAlertBuyer = {
   name: string;
   slackName: string;
   slackUserId: string;
-  slackChannelId: string;
+  slackListId: string;
 };
 
 export function parseDomainAlertBody(body: unknown): { ok: true; data: DomainAlertPayload } | { ok: false; details: string } {
@@ -123,21 +124,21 @@ export async function findBuyerBySub3(sub3: string): Promise<DomainAlertBuyer | 
       name: true,
       slackId: true,
       slackName: true,
-      department: { select: { slackChannelId: true } },
+      department: { select: { slackListId: true } },
     },
   });
   if (!user) return null;
 
   const slackUserId = (user.slackId ?? '').trim();
-  const slackChannelId = (user.department?.slackChannelId ?? '').trim();
-  if (!slackUserId || !slackChannelId) return null;
+  const slackListId = normalizeSlackListId(user.department?.slackListId ?? '');
+  if (!slackUserId || !slackListId) return null;
 
   return {
     login: user.login,
     name: user.name,
     slackName: formatSlackName(user.slackName),
     slackUserId,
-    slackChannelId,
+    slackListId,
   };
 }
 
@@ -249,17 +250,18 @@ export function buildDomainAlertMrkdwn(opts: {
   return lines.join('\n');
 }
 
-export type DeliveredTarget = 'channel' | 'dm' | 'admin_dm';
+export type DeliveredTarget = 'list' | 'dm' | 'admin_dm';
 
 export async function deliverDomainAlert(opts: {
   text: string;
+  data: DomainAlertPayload;
   buyer: DomainAlertBuyer | null;
 }): Promise<{ ok: true; delivered: DeliveredTarget[] } | { ok: false; details: string }> {
   if (!isSlackConfigured()) {
     return { ok: false, details: 'SLACK_BOT_TOKEN is not configured' };
   }
 
-  const { text, buyer } = opts;
+  const { text, data, buyer } = opts;
   const blocks = [
     {
       type: 'section',
@@ -270,20 +272,29 @@ export async function deliverDomainAlert(opts: {
   const fallback = text.replace(/\*/g, '');
 
   if (buyer) {
-    const [channelOk, dmOk] = await Promise.all([
-      postSlackMessage({ channel: buyer.slackChannelId, text: fallback, blocks }),
+    const detailRaw = data.check.detail?.trim() || data.check.status;
+    const [listOk, dmOk] = await Promise.all([
+      appendDomainAlertListItem(buyer.slackListId, {
+        occurredAt: data.occurred_at,
+        domain: data.domain.name,
+        campaignId: displayOrQuestion(data.campaign.id),
+        accountId: displayOrQuestion(data.campaign.acc),
+        sub3: data.campaign.sub3.trim() ? data.campaign.sub3.trim() : 'не указан',
+        buyerSlackUserId: buyer.slackUserId,
+        detail: detailRaw,
+      }),
       sendSlackDm({ slackUserId: buyer.slackUserId, text: fallback, blocks }),
     ]);
-    if (!channelOk && !dmOk) {
-      return { ok: false, details: 'failed to post to channel and DM' };
+    if (!listOk && !dmOk) {
+      return { ok: false, details: 'failed to add Slack List row and send DM' };
     }
-    if (!channelOk) {
-      return { ok: false, details: 'failed to post to buyer channel' };
+    if (!listOk) {
+      return { ok: false, details: 'failed to add row to buyer department Slack List' };
     }
     if (!dmOk) {
       return { ok: false, details: 'failed to send buyer DM' };
     }
-    return { ok: true, delivered: ['channel', 'dm'] };
+    return { ok: true, delivered: ['list', 'dm'] };
   }
 
   const adminId = await findTechLeadSlackId();

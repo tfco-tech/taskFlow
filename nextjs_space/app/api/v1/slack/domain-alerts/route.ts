@@ -54,7 +54,7 @@ export async function POST(req: NextRequest) {
   const text = buildDomainAlertMrkdwn({ data, buyer, forAdmin });
 
   try {
-    const result = await deliverDomainAlert({ text, buyer });
+    const result = await deliverDomainAlert({ text, data, buyer });
     if (!result.ok) {
       return NextResponse.json(
         { ok: false, error: 'slack_send_failed', details: result.details },

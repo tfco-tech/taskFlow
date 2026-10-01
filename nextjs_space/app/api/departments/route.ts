@@ -5,6 +5,7 @@ import { auth } from '@/auth';
 import { prisma } from '@/lib/prisma';
 import { hasAdminAccess } from '@/lib/admin-access';
 import { publishLive } from '@/lib/live-events';
+import { normalizeSlackListId } from '@/lib/slack-lists';
 
 const publicDepartmentSelect = {
   id: true,
@@ -19,6 +20,7 @@ const publicDepartmentSelect = {
 const adminDepartmentSelect = {
   ...publicDepartmentSelect,
   slackChannelId: true,
+  slackListId: true,
   forBuyerSlackRouting: true,
 } as const;
 
@@ -40,7 +42,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Доступ заборонено' }, { status: 403 });
   }
 
-  const { name, headId, slackChannelId, forBuyerSlackRouting } = await req.json();
+  const { name, headId, slackChannelId, slackListId, forBuyerSlackRouting } = await req.json();
   if (!name) return NextResponse.json({ error: 'Назва обовʼязкова' }, { status: 400 });
 
   try {
@@ -49,6 +51,8 @@ export async function POST(req: NextRequest) {
         name,
         headId: headId || null,
         slackChannelId: typeof slackChannelId === 'string' ? slackChannelId.trim() : '',
+        slackListId:
+          typeof slackListId === 'string' ? normalizeSlackListId(slackListId) : '',
         forBuyerSlackRouting: !!forBuyerSlackRouting,
       },
       select: adminDepartmentSelect,

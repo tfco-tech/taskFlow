@@ -90,14 +90,16 @@ Lookup у TaskFlow: `sub3` → `trim` + **lowercase** → `User.login` сере�
 ### Логіка в TaskFlow
 
 1. Узяти `campaign.sub3` і знайти баєра (див. вище).
-2. Баєр **знайдений** і має `slackId` + у відділу є `slackChannelId`:
-   - пост у канал відділу;
-   - DM баєру;
-   - текст однаковий; відправник — бот TaskFlow.
-3. Баєр **невідомий** (немає/порожній sub3, немає запису, неактивний, немає ID):
+2. Баєр **знайдений** і має `slackId` + у відділу є `slackListId` (Slack List `F…`):
+   - **новий рядок** у Slack List відділу (колонки з ключами `date_time`, `domain`, `campaign_id`, `account_id`, `sub3`, `buyer`, `detail`);
+   - **DM** баєру (повний текст алерту);
+   - відправник — бот TaskFlow. Пост у канал чату **не** надсилається.
+3. Баєр **невідомий** (немає/порожній sub3, немає запису, неактивний, немає ID / List):
    - **лише DM** головному техспецу (зірочка в панелі, `isTechLead`);
    - у тексті: «Баер не определен» + sub3 як є або «не указан».
 4. Telegram Domain Checker **не** дублюється тут.
+
+У **Відділах** (ADMIN) задається `Department.slackListId`. Ключі колонок List однакові для всіх buyer-груп; TaskFlow резолвить `column_id` за `key` через Slack API.
 
 Адмін у сенсі ТЗ (`SLACK_ADMIN_USER_ID`) = **техспец зі зірочкою** в панелі; резолвиться лише в TaskFlow.
 
@@ -133,7 +135,7 @@ Lookup у TaskFlow: `sub3` → `trim` + **lowercase** → `User.login` сере�
 Успіх (баєр):
 
 ```json
-{ "ok": true, "delivered": ["channel", "dm"] }
+{ "ok": true, "delivered": ["list", "dm"] }
 ```
 
 Успіх (адмін / техспец):
@@ -168,10 +170,10 @@ curl -sS -X POST "https://<host>/api/v1/slack/domain-alerts" \
 ## Налаштування панелі
 
 1. `BUYERS_SLACK_ROUTING_TOKEN` + `SLACK_BOT_TOKEN` у env TaskFlow.
-2. Відділи → **«Для Slack-роутингу баєрів»** + Slack ID каналу.
-3. Баєри: логін = SAP-3, Slack ID, Slack name, Активний, потрібний відділ.
-4. Користувачі → зірочка техспецу + його Slack ID.
-5. Бот TaskFlow у каналах відділів; scopes: `chat:write`, `im:write`.
+2. Slack App scopes: `chat:write`, `im:write`, `lists:read`, `lists:write` (+ за потреби `files:read`); **перевстановити** апку після додавання scopes.
+3. Відділи → **«Для Slack-роутингу баєрів»** + **Slack List ID** (`F…`). Колонки List з ключами: `date_time`, `domain`, `campaign_id`, `account_id`, `sub3`, `buyer`, `detail`. Бот TaskFlow повинен мати доступ до List (share / invite app).
+4. Баєри: логін = SAP-3, Slack ID, Slack name, Активний, потрібний відділ.
+5. Користувачі → зірочка техспецу + його Slack ID.
 
 ---
 
@@ -184,4 +186,4 @@ curl -sS -X POST "https://<host>/api/v1/slack/domain-alerts" \
 5. Тестовий успішний POST з payload вище
 6. Цей файл документації
 
-Версія: TaskFlow domain alerts v3 (лише POST).
+Версія: TaskFlow domain alerts v4 (DM + Slack List row; без поста в канал).

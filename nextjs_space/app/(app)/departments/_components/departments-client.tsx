@@ -24,6 +24,7 @@ export function DepartmentsClient() {
   const [name, setName] = useState('');
   const [headId, setHeadId] = useState('');
   const [slackChannelId, setSlackChannelId] = useState('');
+  const [slackListId, setSlackListId] = useState('');
   const [forBuyerSlackRouting, setForBuyerSlackRouting] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -52,6 +53,7 @@ export function DepartmentsClient() {
     setName('');
     setHeadId('');
     setSlackChannelId('');
+    setSlackListId('');
     setForBuyerSlackRouting(false);
     setShowDialog(true);
   }
@@ -60,6 +62,7 @@ export function DepartmentsClient() {
     setName(dept?.name ?? '');
     setHeadId(dept?.headId ?? '');
     setSlackChannelId(dept?.slackChannelId ?? '');
+    setSlackListId(dept?.slackListId ?? '');
     setForBuyerSlackRouting(!!dept?.forBuyerSlackRouting);
     setShowDialog(true);
   }
@@ -86,6 +89,7 @@ export function DepartmentsClient() {
           name,
           headId: headId || null,
           slackChannelId: slackChannelId.trim(),
+          slackListId: slackListId.trim(),
           forBuyerSlackRouting,
         }),
       });
@@ -161,6 +165,23 @@ export function DepartmentsClient() {
                             </Button>
                           )}
                         </div>
+                        <div className="flex items-center gap-2 text-sm text-muted-foreground min-w-0">
+                          <span className="shrink-0">{t('departments.slackListIdLabel')}:</span>
+                          <code className="truncate rounded bg-muted px-1.5 py-0.5 text-xs">
+                            {dept?.slackListId || '—'}
+                          </code>
+                          {dept?.slackListId && (
+                            <Button
+                              size="icon-sm"
+                              variant="ghost"
+                              onClick={() =>
+                                copyText(dept.slackListId, t('departments.slackListIdLabel'))
+                              }
+                            >
+                              <Copy className="h-3.5 w-3.5" />
+                            </Button>
+                          )}
+                        </div>
                         <div className="flex gap-4 mt-2 text-xs text-muted-foreground">
                           <span className="flex items-center gap-1"><Users className="h-3 w-3" />{dept?._count?.employees ?? 0} {t('common.employeesShort')}</span>
                           <span>{dept?._count?.tasks ?? 0} {t('common.tasksShort')}</span>
@@ -181,7 +202,7 @@ export function DepartmentsClient() {
 
       {showDialog && (
         <Dialog open onOpenChange={() => setShowDialog(false)}>
-          <DialogContent className="max-w-md">
+          <DialogContent className="max-h-[calc(100dvh-1.5rem)] max-w-md overflow-y-auto overscroll-contain sm:max-h-[calc(100dvh-2rem)]">
             <DialogHeader><DialogTitle>{editing ? t('departments.editDept') : t('departments.newDept')}</DialogTitle></DialogHeader>
             <form onSubmit={handleSave} className="space-y-4">
               <div className="space-y-2"><Label>{t('departments.nameLabel')}</Label><Input value={name} onChange={e => setName(e.target.value)} required /></div>
@@ -200,6 +221,15 @@ export function DepartmentsClient() {
                   placeholder={t('departments.slackChannelIdPlaceholder')}
                 />
                 <p className="text-xs text-muted-foreground">{t('departments.slackChannelIdHint')}</p>
+              </div>
+              <div className="space-y-2">
+                <Label>{t('departments.slackListIdLabel')}</Label>
+                <Input
+                  value={slackListId}
+                  onChange={(e) => setSlackListId(e.target.value)}
+                  placeholder={t('departments.slackListIdPlaceholder')}
+                />
+                <p className="text-xs text-muted-foreground">{t('departments.slackListIdHint')}</p>
               </div>
               <label className="flex items-start gap-3 rounded-lg border border-border p-3 cursor-pointer">
                 <input

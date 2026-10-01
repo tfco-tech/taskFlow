@@ -106,7 +106,7 @@ Timeout: рекомендується 5–10 с.
 Успішні приклади відповідей TaskFlow (інформативно, бот може ігнорувати `delivered`):
 
 ```json
-{ "ok": true, "delivered": ["channel", "dm"] }
+{ "ok": true, "delivered": ["list", "dm"] }
 ```
 
 ```json

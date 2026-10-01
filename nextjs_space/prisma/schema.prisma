@@ -147,6 +147,8 @@ model Department {
   name           String   @unique
   /// Slack channel ID (admin / super-admin only in UI and API)
   slackChannelId String   @default("")
+  /// Slack List ID (F…) for domain-alert rows (admin / super-admin only)
+  slackListId    String   @default("")
   /// Include this department's users in domain-alert Slack routing (POST /api/v1/slack/domain-alerts)
   forBuyerSlackRouting Boolean @default(false)
   headId         String?

@@ -204,6 +204,13 @@ async function main() {
     `);
   }
 
+  if (!(await columnExists('Department', 'slackListId'))) {
+    console.log('Adding Department.slackListId column...');
+    await prisma.$executeRawUnsafe(`
+      ALTER TABLE "Department" ADD COLUMN "slackListId" TEXT NOT NULL DEFAULT ''
+    `);
+  }
+
   if (!(await columnExists('Department', 'forBuyerSlackRouting'))) {
     console.log('Adding Department.forBuyerSlackRouting column...');
     await prisma.$executeRawUnsafe(`
