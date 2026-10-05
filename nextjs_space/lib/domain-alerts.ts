@@ -273,6 +273,7 @@ export async function deliverDomainAlert(opts: {
 
   if (buyer) {
     const detailRaw = data.check.detail?.trim() || data.check.status;
+    const detailHuman = humanizeCheckDetail(detailRaw);
     const [listOk, dmOk] = await Promise.all([
       appendDomainAlertListItem(buyer.slackListId, {
         occurredAt: data.occurred_at,
@@ -281,7 +282,7 @@ export async function deliverDomainAlert(opts: {
         accountId: displayOrQuestion(data.campaign.acc),
         sub3: data.campaign.sub3.trim() ? data.campaign.sub3.trim() : 'не указан',
         buyerSlackUserId: buyer.slackUserId,
-        detail: detailRaw,
+        detail: detailHuman,
       }),
       sendSlackDm({ slackUserId: buyer.slackUserId, text: fallback, blocks }),
     ]);

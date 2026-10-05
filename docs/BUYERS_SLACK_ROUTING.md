@@ -81,7 +81,7 @@ Authorization: Bearer <BUYERS_SLACK_ROUTING_TOKEN>
 | `domain.keitaro_domain_id` | ні | number \| null |
 | `campaign.id` | ні | number \| string \| `"?"` |
 | `campaign.acc` | ні | Keitaro sub_id_2 |
-| `check.detail` | ні | Технічний код помилки; у Slack показується **зрозумілий текст російською** (напр. `ECONNABORTED` → «Соединение оборвалось во время проверки») |
+| `check.detail` | ні | Технічний код помилки з бота; у **DM** і колонці **`detail`** Slack List показується **зрозумілий текст російською** (напр. `EAI_AGAIN` → «Временная ошибка DNS (повторите позже)», `ECONNABORTED` → «Соединение оборвалось во время проверки») |
 
 Один HTTP-запит = один алерт на пару (domain + campaign). Кілька кампаній на домен → кілька запитів підряд.
 
@@ -91,7 +91,7 @@ Lookup у TaskFlow: `sub3` → `trim` + **lowercase** → `User.login` сере�
 
 1. Узяти `campaign.sub3` і знайти баєра (див. вище).
 2. Баєр **знайдений** і має `slackId` + у відділу є `slackListId` (Slack List `F…`):
-   - **новий рядок** у Slack List відділу (колонки з ключами `date_time`, `domain`, `campaign_id`, `account_id`, `sub3`, `buyer`, `detail`);
+   - **новий рядок** у Slack List відділу (колонки з ключами `date_time`, `domain`, `campaign_id`, `account_id`, `sub3`, `buyer`, `detail`; у `detail` — той самий людський текст, що в DM);
    - **DM** баєру (повний текст алерту);
    - відправник — бот TaskFlow. Пост у канал чату **не** надсилається.
 3. Баєр **невідомий** (немає/порожній sub3, немає запису, неактивний, немає ID / List):
