@@ -11,7 +11,7 @@ import { createS3Client, getBucketConfig } from './aws-config';
 
 export const LOCAL_STORAGE_PREFIX = 'local:';
 
-const UPLOAD_DIR = path.join(process.cwd(), 'data', 'uploads');
+export const UPLOAD_DIR =path.join(process.cwd(), 'data', 'uploads');
 
 function shouldServeInline(contentType: string): boolean {
   return (

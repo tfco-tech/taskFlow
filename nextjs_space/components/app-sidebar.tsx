@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { signOut } from 'next-auth/react';
 import {
+  Activity,
   LayoutDashboard,
   ListTodo,
   Building2,
@@ -94,6 +95,7 @@ export function AppSidebar({ user, mobileOpen = false, onMobileClose }: SidebarP
           { href: '/products', label: t('nav.products'), icon: LayoutGrid },
           { href: '/departments', label: t('nav.departments'), icon: Building2 },
           { href: '/users', label: t('nav.users'), icon: Users },
+          { href: '/system', label: t('nav.system'), icon: Activity },
         ]
       : []),
   ];

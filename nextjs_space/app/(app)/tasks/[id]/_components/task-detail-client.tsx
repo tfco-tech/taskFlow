@@ -7,9 +7,15 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { FadeIn } from '@/components/ui/animate';
 import { AttachmentList } from '@/components/task-attachments';
+import { FileDropZone } from '@/components/file-drop-zone';
 import { MentionText } from '@/components/mention-text';
 import { MentionTextarea } from '@/components/mention-textarea';
-import { uploadFileOnly, uploadTaskAttachment } from '@/lib/upload-attachment-client';
+import {
+  describeFailedUploads,
+  uploadFilesOnly,
+  uploadTaskAttachments,
+  type FailedUpload,
+} from '@/lib/upload-attachment-client';
 import { UPLOAD_ACCEPT } from '@/lib/content-type';
 import {
   ArrowLeft, MessageSquare, Paperclip, ListTree, Plus, Upload, Trash2,
@@ -246,13 +252,25 @@ export function TaskDetailClient({ taskId, user }: Props) {
     } catch { toast.error(t('common.error')); }
   }
 
+  function reportFailedUploads(failed: FailedUpload[], total: number) {
+    toast.error(
+      t('taskDetail.uploadPartialFailed', {
+        failed: failed.length,
+        total,
+        details: describeFailedUploads(failed),
+      }),
+    );
+  }
+
   async function addComment() {
     if (!comment?.trim() && commentFiles.length === 0) return;
     setSendingComment(true);
     try {
-      const uploaded = [];
-      for (const file of commentFiles) {
-        uploaded.push(await uploadFileOnly(file));
+      const { uploaded, failed } = await uploadFilesOnly(commentFiles);
+      if (failed.length > 0 && uploaded.length === 0) {
+        // Nothing to attach: keep the text and files so the user can retry.
+        reportFailedUploads(failed, commentFiles.length);
+        return;
       }
       const res = await fetch(`/api/tasks/${taskId}/comments`, {
         method: 'POST',
@@ -264,9 +282,11 @@ export function TaskDetailClient({ taskId, user }: Props) {
       });
       if (res.ok) {
         setComment('');
-        setCommentFiles([]);
+        // Failed files stay selected so they can be retried in a follow-up comment.
+        setCommentFiles(failed.map((f) => f.file));
         fetchTask();
         toast.success(t('taskDetail.commentAdded'));
+        if (failed.length > 0) reportFailedUploads(failed, commentFiles.length);
       } else {
         const data = await res.json().catch(() => ({}));
         toast.error(data?.error ?? t('common.error'));
@@ -279,18 +299,22 @@ export function TaskDetailClient({ taskId, user }: Props) {
   }
 
   async function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
-    const list = e.target?.files;
-    if (!list?.length) return;
+    const files = Array.from(e.target?.files ?? []);
+    e.target.value = '';
+    await uploadAttachments(files);
+  }
+
+  async function uploadAttachments(files: File[]) {
+    if (files.length === 0) return;
     setUploading(true);
     try {
-      for (const file of Array.from(list)) {
-        await uploadTaskAttachment(taskId, file);
-      }
-      toast.success(t('taskDetail.fileUploaded'));
-      fetchAttachments();
+      const { uploadedCount, failed } = await uploadTaskAttachments(taskId, files);
+      if (uploadedCount > 0) fetchAttachments();
+      if (failed.length > 0) reportFailedUploads(failed, files.length);
+      else toast.success(t('taskDetail.fileUploaded'));
     } catch (e: unknown) {
       toast.error(e instanceof Error ? e.message : t('taskDetail.uploadFailed'));
-    } finally { setUploading(false); e.target.value = ''; }
+    } finally { setUploading(false); }
   }
 
   async function deleteAttachment(id: string) {
@@ -627,7 +651,12 @@ export function TaskDetailClient({ taskId, user }: Props) {
                     );
                   })}
                 </div>
-                <div className="space-y-2 border-t border-border pt-3">
+                <FileDropZone
+                  onFiles={(files) => setCommentFiles((prev) => [...prev, ...files])}
+                  disabled={sendingComment}
+                  showHint
+                  className="space-y-2 border-t border-border pt-3"
+                >
                   <MentionTextarea
                     placeholder={t('taskDetail.commentPlaceholder')}
                     value={comment}
@@ -687,12 +716,13 @@ export function TaskDetailClient({ taskId, user }: Props) {
                       {t('common.send')}
                     </Button>
                   </div>
-                </div>
+                </FileDropZone>
               </CardContent>
             </Card>
           </FadeIn>
 
           <FadeIn delay={0.25}>
+            <FileDropZone onFiles={uploadAttachments} disabled={uploading || !canUpload}>
             <Card>
               <CardHeader className="flex flex-row items-center justify-between gap-3 space-y-0 p-3.5 sm:px-4">
                 <CardTitle className="flex items-center gap-1.5 !text-xs font-semibold tracking-tight leading-none">
@@ -732,8 +762,12 @@ export function TaskDetailClient({ taskId, user }: Props) {
                   canRemove={canUpload}
                   emptyLabel={t('taskDetail.noAttachments')}
                 />
+                {canUpload && (
+                  <p className="mt-1 text-[11px] text-muted-foreground">{t('common.dropFilesHint')}</p>
+                )}
               </CardContent>
             </Card>
+            </FileDropZone>
           </FadeIn>
         </div>
 

@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
+import { FileDropZone } from '@/components/file-drop-zone';
 import { Download, Eye, Paperclip, Trash2, Upload } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { isImageAttachment, isVideoAttachment, UPLOAD_ACCEPT } from '@/lib/content-type';
@@ -206,9 +207,8 @@ export function TaskFileUploadField({
     };
   }, [files]);
 
-  function addFiles(fileList: FileList | null) {
-    if (!fileList?.length) return;
-    onChange([...files, ...Array.from(fileList)]);
+  function addFiles(added: File[]) {
+    if (added.length > 0) onChange([...files, ...added]);
   }
 
   function removeAt(index: number) {
@@ -222,10 +222,10 @@ export function TaskFileUploadField({
   }));
 
   return (
-    <div className="space-y-2">
+    <FileDropZone onFiles={addFiles} disabled={disabled} showHint className="space-y-2">
       <div className="flex items-center justify-between gap-2">
         <div>
-          {label && <p className="text-sm font-medium">{label}</p>}
+          {label &&<p className="text-sm font-medium">{label}</p>}
           {hint && <p className="text-xs text-muted-foreground mt-0.5">{hint}</p>}
         </div>
         <label>
@@ -236,7 +236,7 @@ export function TaskFileUploadField({
             accept={UPLOAD_ACCEPT}
             disabled={disabled}
             onChange={(e) => {
-              addFiles(e.target.files);
+              addFiles(Array.from(e.target.files ?? []));
               e.target.value = '';
             }}
           />
@@ -255,6 +255,6 @@ export function TaskFileUploadField({
         </label>
       </div>
       <AttachmentList items={items} onRemove={removeAt} canRemove={!disabled} emptyLabel={emptyLabel} />
-    </div>
+    </FileDropZone>
   );
 }

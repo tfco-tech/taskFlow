@@ -46,7 +46,12 @@ export function subscribeLive(userId: string, send: (event: LiveEvent) => void):
   };
 }
 
-export function publishLive(event: Omit<LiveEvent, 'at'> & { at?: number }): void {
+export function getLiveClientCount(): { connections: number; users: number } {
+  const { clients } = getState();
+  return { connections: clients.size, users: new Set([...clients].map((c) => c.userId)).size };
+}
+
+export function publishLive(event:Omit<LiveEvent, 'at'> & { at?: number }): void {
   const full: LiveEvent = { ...event, at: event.at ?? Date.now() };
   const state = getState();
   for (const client of state.clients) {

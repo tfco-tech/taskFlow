@@ -52,9 +52,27 @@ const ALLOWED_UPLOAD_TYPES = new Set([
   'application/octet-stream',
 ]);
 
-/** Accept for file inputs: images, videos, docs, archives. */
-export const UPLOAD_ACCEPT =
-  'image/*,video/mp4,video/webm,video/quicktime,video/ogg,.mp4,.webm,.mov,.ogg,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.zip,.rar';
+/**
+ * Allowed by name because browsers often report these with an empty or unlisted MIME type.
+ * Safe to extend: /api/files and signed S3 URLs serve anything but images/video/audio as a download.
+ */
+const UPLOAD_FILE_EXTENSIONS = [
+  'mp4', 'webm', 'mov', 'ogg',
+  'pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'odt', 'ods', 'odp', 'rtf',
+  'txt', 'csv', 'json', 'xml', 'md', 'log',
+  'zip', 'rar', '7z', 'tar', 'gz', 'tgz',
+  'patch', 'diff', 'gpatch',
+];
+const UPLOAD_EXTENSION_RE = new RegExp(`\\.(${UPLOAD_FILE_EXTENSIONS.join('|')})$`, 'i');
+
+/** Accept for file inputs: images, video, audio, text, documents, archives. */
+export const UPLOAD_ACCEPT = [
+  'image/*',
+  'video/*',
+  'audio/*',
+  'text/*',
+  ...UPLOAD_FILE_EXTENSIONS.map((ext) => `.${ext}`),
+].join(',');
 
 export function isAllowedUpload(contentType: string, fileName: string, size: number): string | null {
   if (size > MAX_UPLOAD_BYTES) {
@@ -64,6 +82,6 @@ export function isAllowedUpload(contentType: string, fileName: string, size: num
   if (ALLOWED_UPLOAD_PREFIXES.some((p) => type.startsWith(p))) return null;
   if (ALLOWED_UPLOAD_TYPES.has(type)) return null;
   if (isVideoFileName(fileName) || isImageFileName(fileName)) return null;
-  if (/\.(pdf|docx?|xlsx?|pptx?|zip|rar)$/i.test(fileName)) return null;
+  if (UPLOAD_EXTENSION_RE.test(fileName)) return null;
   return 'FILE_TYPE_NOT_ALLOWED';
 }

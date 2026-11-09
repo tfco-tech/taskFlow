@@ -9,7 +9,7 @@ import { HelpTip } from '@/components/ui/help-tip';
 import { DeadlineInput, parseDeadlineInput } from '@/components/deadline-input';
 import { TaskFileUploadField } from '@/components/task-attachments';
 import { MentionTextarea } from '@/components/mention-textarea';
-import { uploadTaskAttachments } from '@/lib/upload-attachment-client';
+import { describeFailedUploads, uploadTaskAttachments } from '@/lib/upload-attachment-client';
 import { toast } from 'sonner';
 import { useTranslation } from '@/context/locale-context';
 import { PRIORITY_KEYS } from '@/lib/i18n/dictionaries';
@@ -124,10 +124,9 @@ export function CreateTaskDialog({ onClose, onCreated, parentId, user }: Props) 
       if (!res.ok) { const data = await res.json(); toast.error(data?.error ?? t('common.error')); return; }
       const created = await res.json();
       if (pendingFiles.length > 0 && created?.id) {
-        try {
-          await uploadTaskAttachments(created.id, pendingFiles);
-        } catch (e: unknown) {
-          toast.error(e instanceof Error ? e.message : t('tasks.create.attachmentsPartialFailed'));
+        const { failed } = await uploadTaskAttachments(created.id, pendingFiles);
+        if (failed.length > 0) {
+          toast.error(`${t('tasks.create.attachmentsPartialFailed')}: ${describeFailedUploads(failed)}`);
         }
       }
       toast.success(
