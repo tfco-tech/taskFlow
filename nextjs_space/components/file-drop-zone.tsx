@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState, type DragEvent, type ReactNode } from 'react';
+import { useRef, useState, type ClipboardEvent, type DragEvent, type ReactNode } from 'react';
 import { Upload } from 'lucide-react';
 import { useTranslation } from '@/context/locale-context';
 import { cn } from '@/lib/utils';
@@ -9,6 +9,9 @@ type FileDropZoneProps = {
   onFiles: (files: File[]) => void;
   disabled?: boolean;
   showHint?: boolean;
+  hintKey?: string;
+  /** Also take files pasted (Ctrl+V) into any field inside the zone. */
+  acceptPaste?: boolean;
   className?: string;
   children: ReactNode;
 };
@@ -18,7 +21,21 @@ function isFileDrag(e: DragEvent) {
   return Array.from(e.dataTransfer.types).includes('Files');
 }
 
-export function FileDropZone({ onFiles, disabled, showHint, className, children }: FileDropZoneProps) {
+export function filesFromPaste(e: ClipboardEvent): File[] {
+  // Spreadsheets also put a picture of the cells on the clipboard; those pastes must stay text.
+  if (e.clipboardData.getData('text/plain')) return [];
+  return Array.from(e.clipboardData.files);
+}
+
+export function FileDropZone({
+  onFiles,
+  disabled,
+  showHint,
+  hintKey = 'common.dropFilesHint',
+  acceptPaste,
+  className,
+  children,
+}: FileDropZoneProps) {
   const { t } = useTranslation();
   const [active, setActive] = useState(false);
   // dragenter/dragleave also fire for every child element, so count depth to avoid flicker.
@@ -55,9 +72,18 @@ export function FileDropZone({ onFiles, disabled, showHint, className, children 
     if (files.length > 0) onFiles(files);
   }
 
+  function handlePaste(e: ClipboardEvent) {
+    if (!acceptPaste || disabled) return;
+    const files = filesFromPaste(e);
+    if (files.length === 0) return;
+    e.preventDefault();
+    onFiles(files);
+  }
+
   return (
     <div
       className={cn('relative', className)}
+      onPaste={handlePaste}
       onDragEnter={handleDragEnter}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
@@ -65,7 +91,7 @@ export function FileDropZone({ onFiles, disabled, showHint, className, children 
     >
       {children}
       {showHint && !disabled && (
-        <p className="text-[11px] text-muted-foreground">{t('common.dropFilesHint')}</p>
+        <p className="text-[11px] text-muted-foreground">{t(hintKey)}</p>
       )}
       {active && (
         <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center gap-2 rounded-lg border-2 border-dashed border-primary bg-primary/10 text-sm font-medium text-primary backdrop-blur-[1px]">

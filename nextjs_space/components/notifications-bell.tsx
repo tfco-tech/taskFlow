@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils';
 import { useTranslation } from '@/context/locale-context';
 import { useLiveRefresh } from '@/context/live-updates-context';
 import { SafeDate } from '@/components/safe-format';
+import { formatDeadlineDate } from '@/lib/date-format';
 import { formatTaskRef } from '@/lib/task-ref';
 
 type NotificationItem = {
@@ -75,6 +76,11 @@ function notificationMessage(
       return t('notifications.created', { actor, title });
     case 'DELETED':
       return t('notifications.deleted', { actor, title });
+    case 'DEADLINE':
+      return t('notifications.deadlineSoon', {
+        title,
+        deadline: formatDeadlineDate(String(n.payload?.deadline ?? '')),
+      });
     default:
       return t('notifications.generic', { actor, title });
   }

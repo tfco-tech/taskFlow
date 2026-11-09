@@ -29,6 +29,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { CreateTaskDialog } from '../../_components/create-task-dialog';
 import { DeadlineDate } from '@/components/deadline-date';
+import { isTaskOverdue } from '@/lib/date-format';
 import { DeadlineInput, deadlineApiToInputValue, parseDeadlineInput } from '@/components/deadline-input';
 import { formatDateTime } from '@/lib/date-format';
 import { SafeDate } from '@/components/safe-format';
@@ -655,6 +656,8 @@ export function TaskDetailClient({ taskId, user }: Props) {
                   onFiles={(files) => setCommentFiles((prev) => [...prev, ...files])}
                   disabled={sendingComment}
                   showHint
+                  acceptPaste
+                  hintKey="common.dropOrPasteHint"
                   className="space-y-2 border-t border-border pt-3"
                 >
                   <MentionTextarea
@@ -814,7 +817,10 @@ export function TaskDetailClient({ taskId, user }: Props) {
                     </span>
                     <div className="mt-1 flex items-center gap-1 text-xs">
                       <Calendar className="h-3.5 w-3.5 text-muted-foreground" />
-                      <DeadlineDate date={task.deadline} />
+                      <DeadlineDate
+                        date={task.deadline}
+                        className={isTaskOverdue(task.deadline, task.status) ? 'font-semibold text-destructive' : undefined}
+                      />
                     </div>
                   </div>
                 )}

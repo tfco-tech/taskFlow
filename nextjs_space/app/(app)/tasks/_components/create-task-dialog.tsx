@@ -8,6 +8,7 @@ import { Label } from '@/components/ui/label';
 import { HelpTip } from '@/components/ui/help-tip';
 import { DeadlineInput, parseDeadlineInput } from '@/components/deadline-input';
 import { TaskFileUploadField } from '@/components/task-attachments';
+import { filesFromPaste } from '@/components/file-drop-zone';
 import { MentionTextarea } from '@/components/mention-textarea';
 import { describeFailedUploads, uploadTaskAttachments } from '@/lib/upload-attachment-client';
 import { toast } from 'sonner';
@@ -155,7 +156,16 @@ export function CreateTaskDialog({ onClose, onCreated, parentId, user }: Props) 
                 : t('tasks.create.subtitle')}
           </p>
         </DialogHeader>
-        <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+        <form
+          onSubmit={handleSubmit}
+          onPaste={(e) => {
+            const pasted = filesFromPaste(e);
+            if (pasted.length === 0) return;
+            e.preventDefault();
+            setPendingFiles((prev) => [...prev, ...pasted]);
+          }}
+          className="flex min-h-0 flex-1 flex-col"
+        >
           <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-6 py-4 [-webkit-overflow-scrolling:touch]">
           <div className="space-y-2"><Label>{t('tasks.create.titleLabel')}</Label><Input value={title} onChange={e => setTitle(e.target.value)} placeholder={t('tasks.create.titlePlaceholder')} required /></div>
           <div className="space-y-2">

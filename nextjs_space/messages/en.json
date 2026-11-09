@@ -46,6 +46,7 @@
     "uploading": "Uploading...",
     "dropFilesHere": "Drop files here",
     "dropFilesHint": "You can drag files here",
+    "dropOrPasteHint": "You can drag files here or paste a screenshot (Ctrl+V)",
     "send": "Send",
     "all": "All",
     "employeesShort": "emp.",
@@ -246,7 +247,10 @@
     "scopeCreated": "Created by me",
     "scopeCreatedHint": "Tasks you created — track execution progress.",
     "scopeEmployeeAllHint": "All tasks: assigned to you and created by you.",
-    "searchPlaceholder": "Search tasks...",
+    "searchPlaceholder": "Search by title, description, or #number",
+    "allDeadlines": "All deadlines",
+    "deadlineOverdue": "Overdue",
+    "deadlineToday": "Due today",
     "allStatuses": "All statuses",
     "allPriorities": "All priorities",
     "allAssignees": "All assignees",
@@ -348,6 +352,8 @@
   "taskCard": {
     "route": "Route",
     "awaitingAssignee": "Awaiting assignment",
+    "overdue": "Overdue",
+    "dueToday": "Today",
     "awaitingDepartmentClaim": "Awaiting department head",
     "showDetails": "Details",
     "hideDetails": "Hide details",
@@ -474,6 +480,7 @@
     "created": "{actor} created task “{title}”",
     "deleted": "{actor} deleted task “{title}”",
     "generic": "{actor}: changes in “{title}”",
+    "deadlineSoon": "Deadline approaching for “{title}”: {deadline}",
     "attachment": {
       "added": "{actor} added file “{file}” to “{title}”",
       "removed": "{actor} removed file “{file}” from “{title}”"

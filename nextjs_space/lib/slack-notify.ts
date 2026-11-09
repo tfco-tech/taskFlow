@@ -1,6 +1,7 @@
 import { prisma } from '@/lib/prisma';
 import { isSlackConfigured, sendSlackDm, type SlackBlock } from '@/lib/slack';
 import type { NotificationType } from '@/lib/notifications';
+import { formatDeadlineDate } from '@/lib/date-format';
 import { formatTaskNumber, formatTaskRef } from '@/lib/task-ref';
 
 const STATUS_EN: Record<string, string> = {
@@ -37,6 +38,7 @@ const TYPE_EN: Record<NotificationType, string> = {
   MENTION: '📣 Mention',
   CREATED: '✨ New task',
   DELETED: '🗑️ Task deleted',
+  DEADLINE: '⏰ Deadline approaching',
 };
 
 function appBaseUrl(): string {
@@ -194,6 +196,9 @@ export function buildSlackNotification(opts: {
     case 'DELETED':
       detailPairs.push(['➡️ Action', 'Task was deleted']);
       break;
+    case 'DEADLINE':
+      detailPairs.push(['⏰ Deadline', formatDeadlineDate(String(opts.payload.deadline ?? '')) || '—']);
+      break;
     default:
       break;
   }
@@ -220,7 +225,7 @@ export async function sendSlackNotifications(opts: {
   taskTitle: string;
   taskNumber?: number | null;
   taskId?: string | null;
-  actorId: string;
+  actorId: string | null;
   payload: Record<string, unknown>;
   status?: string | null;
   priority?: string | null;
@@ -237,10 +242,12 @@ export async function sendSlackNotifications(opts: {
         where: { id: { in: opts.recipientUserIds } },
         select: { id: true, slackId: true, name: true },
       }),
-      prisma.user.findUnique({
-        where: { id: opts.actorId },
-        select: { name: true, login: true },
-      }),
+      opts.actorId
+        ? prisma.user.findUnique({
+            where: { id: opts.actorId },
+            select: { name: true, login: true },
+          })
+        : Promise.resolve(null),
       deptIds.length > 0
         ? prisma.department.findMany({
             where: { id: { in: deptIds } },
@@ -250,7 +257,7 @@ export async function sendSlackNotifications(opts: {
     ]);
 
     const deptNameById = new Map(departments.map((d) => [d.id, d.name]));
-    const actorName = actor?.name || actor?.login || 'Someone';
+    const actorName = actor?.name || actor?.login || (opts.actorId ? 'Someone' : 'TaskFlow');
     const { text, blocks } = buildSlackNotification({
       type: opts.type,
       taskTitle: opts.taskTitle,

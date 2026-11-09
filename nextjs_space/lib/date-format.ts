@@ -72,6 +72,39 @@ export function zonedTimeToUtc(
   return new Date(ms);
 }
 
+/** Instant a deadline expires: the exact time, or the end of the Kyiv day for date-only values. */
+export function deadlineDueAt(deadline: Date | string): Date {
+  const d = new Date(deadline);
+  if (!isDeadlineDateOnly(d)) return d;
+  return zonedTimeToUtc(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1, 0, 0);
+}
+
+const CLOSED_TASK_STATUSES = ['DONE', 'REJECTED'];
+
+export function isTaskOverdue(
+  deadline: Date | string | null | undefined,
+  status: string | null | undefined,
+  now: Date = new Date(),
+): boolean {
+  if (!deadline || CLOSED_TASK_STATUSES.includes(status ?? '')) return false;
+  return deadlineDueAt(deadline).getTime() < now.getTime();
+}
+
+export function isTaskDueToday(
+  deadline: Date | string | null | undefined,
+  status: string | null | undefined,
+  now: Date = new Date(),
+): boolean {
+  if (!deadline || CLOSED_TASK_STATUSES.includes(status ?? '')) return false;
+  if (isTaskOverdue(deadline, status, now)) return false;
+  const d = new Date(deadline);
+  const today = getZonedParts(now);
+  const day = isDeadlineDateOnly(d)
+    ? { year: d.getUTCFullYear(), month: d.getUTCMonth(), day: d.getUTCDate() }
+    : getZonedParts(d);
+  return day.year === today.year && day.month === today.month && day.day === today.day;
+}
+
 /**
  * Display timestamps: DD/MM/YY, h:mm AM/PM in Europe/Kyiv.
  * Example: 14/09/26, 9:08 AM

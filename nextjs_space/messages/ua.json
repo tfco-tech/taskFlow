@@ -46,6 +46,7 @@
     "uploading": "Завантаження...",
     "dropFilesHere": "Відпустіть файли тут",
     "dropFilesHint": "Можна перетягнути файли сюди",
+    "dropOrPasteHint": "Можна перетягнути файли або вставити скриншот (Ctrl+V)",
     "send": "Відправити",
     "all": "Всі",
     "employeesShort": "співроб.",
@@ -246,7 +247,10 @@
     "scopeCreated": "Поставлені мною",
     "scopeCreatedHint": "Задачі, які ви створили — слідкуйте за прогресом виконання.",
     "scopeEmployeeAllHint": "Усі задачі: призначені вам і створені вами.",
-    "searchPlaceholder": "Пошук задач...",
+    "searchPlaceholder": "Пошук за назвою, описом або #номером",
+    "allDeadlines": "Усі дедлайни",
+    "deadlineOverdue": "Прострочені",
+    "deadlineToday": "На сьогодні",
     "allStatuses": "Всі статуси",
     "allPriorities": "Всі пріоритети",
     "allAssignees": "Усі виконавці",
@@ -348,6 +352,8 @@
   "taskCard": {
     "route": "Маршрут",
     "awaitingAssignee": "Очікує призначення",
+    "overdue": "Прострочено",
+    "dueToday": "Сьогодні",
     "awaitingDepartmentClaim": "Очікує керівника відділу",
     "showDetails": "Деталі",
     "hideDetails": "Сховати деталі",
@@ -474,6 +480,7 @@
     "created": "{actor} створив(ла) задачу «{title}»",
     "deleted": "{actor} видалив(ла) задачу «{title}»",
     "generic": "{actor}: зміни в «{title}»",
+    "deadlineSoon": "Наближається дедлайн «{title}»: {deadline}",
     "attachment": {
       "added": "{actor} додав(ла) файл «{file}» до «{title}»",
       "removed": "{actor} видалив(ла) файл «{file}» з «{title}»"

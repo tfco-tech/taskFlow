@@ -11,6 +11,7 @@ export const NOTIFICATION_TYPES = {
   MENTION: 'MENTION',
   CREATED: 'CREATED',
   DELETED: 'DELETED',
+  DEADLINE: 'DEADLINE',
 } as const;
 
 export type NotificationType = (typeof NOTIFICATION_TYPES)[keyof typeof NOTIFICATION_TYPES];
@@ -91,7 +92,8 @@ export async function resolveTaskStakeholderIds(task: TaskNotifySnapshot): Promi
 
 type NotifyInput = {
   task: TaskNotifySnapshot;
-  actorId: string;
+  /** Null for events raised by the system rather than by a user. */
+  actorId: string | null;
   type: NotificationType;
   payload?: Record<string, unknown>;
   /** Extra recipients (e.g. newly assigned user). */
@@ -112,7 +114,7 @@ export async function notifyTaskStakeholders({
   try {
     const stakeholderIds = onlyExtra ? [] : await resolveTaskStakeholderIds(task);
     const recipients = new Set<string>([...stakeholderIds, ...extraUserIds]);
-    recipients.delete(actorId);
+    if (actorId) recipients.delete(actorId);
 
     if (recipients.size > 0) {
       const payloadData = {
@@ -148,12 +150,12 @@ export async function notifyTaskStakeholders({
 
     publishTaskLive({
       taskId: task.id,
-      actorId,
+      actorId: actorId ?? undefined,
       notifyUserIds: [...recipients],
     });
   } catch (e) {
     console.error('notifyTaskStakeholders failed', e);
-    publishTaskLive({ taskId: task.id, actorId });
+    publishTaskLive({ taskId: task.id, actorId: actorId ?? undefined });
   }
 }
 

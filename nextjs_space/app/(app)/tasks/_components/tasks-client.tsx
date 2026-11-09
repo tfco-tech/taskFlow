@@ -20,6 +20,7 @@ import { useTranslation } from '@/context/locale-context';
 import { hasAdminAccess } from '@/lib/admin-access';
 import { useLiveRefresh } from '@/context/live-updates-context';
 import { PRIORITY_DOT } from '@/lib/constants';
+import { isTaskDueToday, isTaskOverdue } from '@/lib/date-format';
 import Link from 'next/link';
 
 interface TasksClientProps {
@@ -28,6 +29,21 @@ interface TasksClientProps {
 
 const KANBAN_STATUS_KEYS = ['TODO', 'NEW', 'IN_PROGRESS', 'REVIEW', 'DONE', 'PROBLEM', 'REJECTED'] as const;
 const DONE_COLLAPSED_KEY = 'taskflow_kanban_done_collapsed';
+
+type DeadlineFilter = '' | 'overdue' | 'today';
+
+function matchesSearch(task: any, query: string): boolean {
+  if (!query) return true;
+  const number = query.replace(/^#/, '');
+  if (/^\d+$/.test(number) && String(task?.number) === number) return true;
+  return `${task?.title ?? ''} ${task?.description ?? ''}`.toLowerCase().includes(query);
+}
+
+function matchesDeadlineFilter(task: any, filter: DeadlineFilter): boolean {
+  if (!filter) return true;
+  if (filter === 'overdue') return isTaskOverdue(task?.deadline, task?.status);
+  return isTaskDueToday(task?.deadline, task?.status);
+}
 
 export function TasksClient({ user }: TasksClientProps) {
   const { t, statusLabels } = useTranslation();
@@ -40,6 +56,7 @@ export function TasksClient({ user }: TasksClientProps) {
   const [statusFilter, setStatusFilter] = useState('');
   const [priorityFilter, setPriorityFilter] = useState('');
   const [assigneeFilter, setAssigneeFilter] = useState('');
+  const [deadlineFilter, setDeadlineFilter] = useState<DeadlineFilter>('');
   const [assignees, setAssignees] = useState<{ id: string; name: string; departmentId?: string | null }[]>([]);
   const [scope, setScope] = useState(() => searchParams.get('scope') ?? '');
   const [showCreate, setShowCreate] = useState(false);
@@ -169,12 +186,13 @@ export function TasksClient({ user }: TasksClientProps) {
     }
   }, [tasks, t, statusLabels]);
 
-  const filtered = (tasks ?? []).filter((t: any) =>
-    (t?.title ?? '').toLowerCase().includes(search.toLowerCase())
+  const searchQuery = search.trim().toLowerCase();
+  const filtered = (tasks ?? []).filter(
+    (task: any) => matchesSearch(task, searchQuery) && matchesDeadlineFilter(task, deadlineFilter),
   );
 
   const canCreate = user?.role === 'ADMIN' || user?.role === 'HEAD' || user?.role === 'EMPLOYEE';
-  const hasFilters = !!(search || statusFilter || priorityFilter || assigneeFilter || scope);
+  const hasFilters = !!(search || statusFilter || priorityFilter || assigneeFilter || deadlineFilter || scope);
   const isAdminUser = hasAdminAccess(user);
   const isPureAdmin = user?.role === 'ADMIN';
   const isSuperAdminWithDept = !!user?.isSuperAdmin && !!user?.departmentId && !isPureAdmin;
@@ -308,6 +326,15 @@ export function TasksClient({ user }: TasksClientProps) {
               {u.name}
             </option>
           ))}
+        </select>
+        <select
+          className="h-10 rounded-lg border border-input bg-background px-3 text-sm"
+          value={deadlineFilter}
+          onChange={(e) => setDeadlineFilter(e.target.value as DeadlineFilter)}
+        >
+          <option value="">{t('tasks.allDeadlines')}</option>
+          <option value="overdue">{t('tasks.deadlineOverdue')}</option>
+          <option value="today">{t('tasks.deadlineToday')}</option>
         </select>
         <div className="flex items-center rounded-lg border border-input bg-background p-0.5">
           <Tooltip>

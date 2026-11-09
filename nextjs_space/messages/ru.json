@@ -46,6 +46,7 @@
     "uploading": "Загрузка...",
     "dropFilesHere": "Отпустите файлы здесь",
     "dropFilesHint": "Можно перетащить файлы сюда",
+    "dropOrPasteHint": "Можно перетащить файлы или вставить скриншот (Ctrl+V)",
     "send": "Отправить",
     "all": "Все",
     "employeesShort": "сотр.",
@@ -246,7 +247,10 @@
     "scopeCreated": "Поставленные мной",
     "scopeCreatedHint": "Задачи, которые вы создали — следите за прогрессом выполнения.",
     "scopeEmployeeAllHint": "Все задачи: назначенные вам и созданные вами.",
-    "searchPlaceholder": "Поиск задач...",
+    "searchPlaceholder": "Поиск по названию, описанию или #номеру",
+    "allDeadlines": "Все дедлайны",
+    "deadlineOverdue": "Просроченные",
+    "deadlineToday": "На сегодня",
     "allStatuses": "Все статусы",
     "allPriorities": "Все приоритеты",
     "allAssignees": "Все исполнители",
@@ -348,6 +352,8 @@
   "taskCard": {
     "route": "Маршрут",
     "awaitingAssignee": "Ожидает назначения",
+    "overdue": "Просрочено",
+    "dueToday": "Сегодня",
     "awaitingDepartmentClaim": "Ожидает руководителя отдела",
     "showDetails": "Детали",
     "hideDetails": "Скрыть детали",
@@ -474,6 +480,7 @@
     "created": "{actor} создал(а) задачу «{title}»",
     "deleted": "{actor} удалил(а) задачу «{title}»",
     "generic": "{actor}: изменения в «{title}»",
+    "deadlineSoon": "Приближается дедлайн «{title}»: {deadline}",
     "attachment": {
       "added": "{actor} добавил(а) файл «{file}» к «{title}»",
       "removed": "{actor} удалил(а) файл «{file}» из «{title}»"

@@ -207,6 +207,11 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     data.status = body.status;
   }
 
+  // The edit form resends an unchanged deadline, so compare before re-arming the reminder.
+  if (data.deadline !== undefined && data.deadline?.getTime() !== existing.deadline?.getTime()) {
+    data.deadlineReminderSentAt = null;
+  }
+
   if (Object.keys(data).length === 0 && nextAssigneeIds === null) {
     return NextResponse.json({ error: 'Немає змін' }, { status: 400 });
   }

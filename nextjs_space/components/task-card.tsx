@@ -15,7 +15,7 @@ import {
 import Link from 'next/link';
 
 import { DeadlineDate } from '@/components/deadline-date';
-import { formatDateTime } from '@/lib/date-format';
+import { formatDateTime, isTaskDueToday, isTaskOverdue } from '@/lib/date-format';
 import { Collapsible, CollapsibleContent } from '@/components/ui/collapsible';
 import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
 import { useTranslation } from '@/context/locale-context';
@@ -143,6 +143,18 @@ export function TaskCard({
               >
                 {statusLabels[status] ?? status}
               </span>
+            )}
+
+            {isTaskOverdue(task?.deadline, status) ? (
+              <span className="rounded-full bg-destructive/15 px-2.5 py-0.5 text-[11px] font-semibold text-destructive">
+                {t('taskCard.overdue')}
+              </span>
+            ) : (
+              isTaskDueToday(task?.deadline, status) && (
+                <span className="rounded-full bg-warning/15 px-2.5 py-0.5 text-[11px] font-semibold text-warning">
+                  {t('taskCard.dueToday')}
+                </span>
+              )
             )}
           </div>
 

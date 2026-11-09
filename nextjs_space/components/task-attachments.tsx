@@ -222,7 +222,7 @@ export function TaskFileUploadField({
   }));
 
   return (
-    <FileDropZone onFiles={addFiles} disabled={disabled} showHint className="space-y-2">
+    <FileDropZone onFiles={addFiles} disabled={disabled} showHint hintKey="common.dropOrPasteHint" className="space-y-2">
       <div className="flex items-center justify-between gap-2">
         <div>
           {label &&<p className="text-sm font-medium">{label}</p>}

@@ -172,6 +172,8 @@ model Task {
   status       TaskStatus @default(NEW)
   priority     Priority   @default(MEDIUM)
   deadline     DateTime?
+  /// Set once the upcoming-deadline reminder went out; cleared when the deadline changes.
+  deadlineReminderSentAt DateTime?
   departmentId String?
   department   Department? @relation("DepartmentTasks", fields: [departmentId], references: [id])
   originDepartmentId String?
