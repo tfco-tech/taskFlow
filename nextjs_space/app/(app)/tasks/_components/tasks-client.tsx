@@ -23,6 +23,8 @@ import { isTaskDueToday, isTaskOverdue } from '@/lib/date-format';
 
 interface TasksClientProps {
   user: { id: string; role: string; departmentId: string | null; isSuperAdmin?: boolean };
+  /** Extra departments whose tasks this user may view (PM grants); their people are offered in the assignee filter. */
+  taskViewDepartmentIds?: string[];
 }
 
 const KANBAN_STATUS_KEYS = ['TODO', 'NEW', 'IN_PROGRESS', 'REVIEW', 'DONE', 'PROBLEM', 'REJECTED'] as const;
@@ -45,7 +47,7 @@ function matchesDeadlineFilter(task: any, filter: DeadlineFilter): boolean {
   return isTaskDueToday(task?.deadline, task?.status);
 }
 
-export function TasksClient({ user }: TasksClientProps) {
+export function TasksClient({ user, taskViewDepartmentIds = [] }: TasksClientProps) {
   const { t, statusLabels } = useTranslation();
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -104,13 +106,14 @@ export function TasksClient({ user }: TasksClientProps) {
       .then((data) => {
         const list = Array.isArray(data) ? data : [];
         const isAdmin = hasAdminAccess(user);
+        // Own department (HEAD and EMPLOYEE alike) plus departments granted for task viewing (PM).
+        const visibleDepts = new Set<string>(taskViewDepartmentIds);
+        if (user?.departmentId) visibleDepts.add(user.departmentId);
         const options = list
           .filter((u: { id?: string; role?: string; departmentId?: string | null }) => {
             if (!u?.id) return false;
             if (isAdmin) return true;
-            if (user?.role === 'HEAD') return u.departmentId === user.departmentId;
-            // EMPLOYEE: own department colleagues (and self)
-            return !!user?.departmentId && u.departmentId === user.departmentId;
+            return !!u.departmentId && visibleDepts.has(u.departmentId);
           })
           .map((u: { id: string; name: string; departmentId?: string | null }) => ({
             id: u.id,
@@ -123,7 +126,7 @@ export function TasksClient({ user }: TasksClientProps) {
         setAssignees(options);
       })
       .catch(console.error);
-  }, [user]);
+  }, [user, taskViewDepartmentIds]);
 
   useEffect(() => {
     const fromUrl = searchParams.get('scope') ?? '';
