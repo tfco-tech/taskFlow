@@ -26,8 +26,9 @@ interface TasksClientProps {
 }
 
 const KANBAN_STATUS_KEYS = ['TODO', 'NEW', 'IN_PROGRESS', 'REVIEW', 'DONE', 'PROBLEM', 'REJECTED'] as const;
-const DONE_COLLAPSED_KEY = 'taskflow_kanban_done_collapsed';
+/** Collapsed kanban columns are stored per user (key + user id), so people sharing a browser don't affect each other. */
 const COLLAPSED_COLS_KEY = 'taskflow_kanban_collapsed_cols';
+const collapsedColsKey = (userId: string) => `${COLLAPSED_COLS_KEY}:${userId}`;
 
 type DeadlineFilter = '' | 'overdue' | 'today';
 
@@ -72,20 +73,18 @@ export function TasksClient({ user }: TasksClientProps) {
   useEffect(() => {
     const saved = typeof window !== 'undefined' ? localStorage.getItem('taskflow_tasks_view') : null;
     if (saved === 'list' || saved === 'kanban') setView(saved);
+  }, []);
+
+  useEffect(() => {
+    // Each user has their own set; with nothing saved yet, only "Done" starts collapsed.
     try {
-      const saved = localStorage.getItem(COLLAPSED_COLS_KEY);
-      if (saved) {
-        const keys = JSON.parse(saved);
-        if (Array.isArray(keys)) setCollapsedCols(new Set(keys.filter((k) => typeof k === 'string')));
-      } else {
-        // First visit after the change: keep the old "Done collapsed" preference (collapsed by default).
-        const donePref = localStorage.getItem(DONE_COLLAPSED_KEY);
-        setCollapsedCols(donePref === '0' || donePref === 'false' ? new Set() : new Set(['DONE']));
-      }
+      const saved = localStorage.getItem(collapsedColsKey(user.id));
+      const keys = saved ? JSON.parse(saved) : null;
+      setCollapsedCols(Array.isArray(keys) ? new Set(keys.filter((k) => typeof k === 'string')) : new Set(['DONE']));
     } catch {
       setCollapsedCols(new Set(['DONE']));
     }
-  }, []);
+  }, [user.id]);
 
   function toggleColumnCollapsed(key: string) {
     setCollapsedCols((prev) => {
@@ -93,7 +92,7 @@ export function TasksClient({ user }: TasksClientProps) {
       if (next.has(key)) next.delete(key);
       else next.add(key);
       try {
-        localStorage.setItem(COLLAPSED_COLS_KEY, JSON.stringify([...next]));
+        localStorage.setItem(collapsedColsKey(user.id), JSON.stringify([...next]));
       } catch {}
       return next;
     });
