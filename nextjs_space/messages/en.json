@@ -272,6 +272,10 @@
     "kanbanCollapseDone": "Collapse done",
     "kanbanExpandDone": "Expand done",
     "kanbanDoneCollapsedHint": "Cards are collapsed so they don’t distract. Click to expand.",
+    "kanbanCollapseColumn": "Collapse the “{name}” column",
+    "kanbanExpandColumn": "Expand the “{name}” column",
+    "kanbanCollapseColumnTip": "Collapse column",
+    "kanbanColumnCollapsedHint": "Column collapsed. Click to expand. You can still drop tasks here.",
     "statusChanged": "Status changed: {status}",
     "statusChangeFailed": "Failed to change status",
     "create": {

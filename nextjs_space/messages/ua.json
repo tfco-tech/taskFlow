@@ -272,6 +272,10 @@
     "kanbanCollapseDone": "Згорнути виконані",
     "kanbanExpandDone": "Розгорнути виконані",
     "kanbanDoneCollapsedHint": "Картки згорнуті, щоб не відволікати. Натисніть, щоб розгорнути.",
+    "kanbanCollapseColumn": "Згорнути колонку «{name}»",
+    "kanbanExpandColumn": "Розгорнути колонку «{name}»",
+    "kanbanCollapseColumnTip": "Згорнути колонку",
+    "kanbanColumnCollapsedHint": "Колонку згорнуто. Натисніть, щоб розгорнути. Задачі можна перетягувати сюди й у згорнутому вигляді.",
     "statusChanged": "Статус змінено: {status}",
     "statusChangeFailed": "Не вдалося змінити статус",
     "create": {

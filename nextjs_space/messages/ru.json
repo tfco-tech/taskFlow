@@ -272,6 +272,10 @@
     "kanbanCollapseDone": "Свернуть выполненные",
     "kanbanExpandDone": "Развернуть выполненные",
     "kanbanDoneCollapsedHint": "Карточки свёрнуты, чтобы не отвлекать. Нажмите, чтобы развернуть.",
+    "kanbanCollapseColumn": "Свернуть колонку «{name}»",
+    "kanbanExpandColumn": "Развернуть колонку «{name}»",
+    "kanbanCollapseColumnTip": "Свернуть колонку",
+    "kanbanColumnCollapsedHint": "Колонка свёрнута. Нажмите, чтобы развернуть. Задачи можно перетаскивать сюда и в свёрнутом виде.",
     "statusChanged": "Статус изменён: {status}",
     "statusChangeFailed": "Не удалось изменить статус",
     "create": {
