@@ -137,6 +137,27 @@ export function offerListScope(user: OfferAccessUser): Prisma.OfferRequestWhereI
   return { buyerId: user.id };
 }
 
+/**
+ * Default manager for new requests: the head of the Affiliate department
+ * (a department whose offer role is AFFILIATE). The head must be active and still
+ * act as an Affiliate Manager (no personal override to another role), or be an admin.
+ * With several affiliate departments, the oldest one wins. Null when none fits.
+ */
+export async function defaultOfferManagerId(): Promise<string | null> {
+  const depts = await prisma.department.findMany({
+    where: { offerRole: 'AFFILIATE', headId: { not: null } },
+    orderBy: { createdAt: 'asc' },
+    select: { head: { select: { id: true, isActive: true, offerRole: true, role: true, isSuperAdmin: true } } },
+  });
+  for (const d of depts) {
+    const h = d.head;
+    if (!h || !h.isActive) continue;
+    const admin = h.role === 'ADMIN' || h.isSuperAdmin;
+    if (admin || h.offerRole === null || h.offerRole === 'AFFILIATE') return h.id;
+  }
+  return null;
+}
+
 /** All active Affiliate Managers (notification fallback when no manager is assigned). */
 export async function listAffiliateManagerIds(): Promise<string[]> {
   const rows = await prisma.user.findMany({

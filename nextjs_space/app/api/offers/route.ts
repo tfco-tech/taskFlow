@@ -4,7 +4,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { Prisma } from '@prisma/client';
 import { auth } from '@/auth';
 import { prisma } from '@/lib/prisma';
-import { offerListScope, resolveOfferAccessUser } from '@/lib/offer-access';
+import { defaultOfferManagerId, listAffiliateManagerIds, offerListScope, resolveOfferAccessUser } from '@/lib/offer-access';
 import { offerListInclude, parseAttachmentInputs, parseOfferFields } from '@/lib/offer-api';
 import { isOfferManager, isOfferStage, normalizeGeoList, OFFER_CLOSED_STAGES } from '@/lib/offer-stages';
 import { OFFER_NOTIFICATION_TYPES, notifyOfferStakeholders, offerNotifySnapshot } from '@/lib/offer-notifications';
@@ -90,12 +90,16 @@ export async function POST(req: NextRequest) {
   const buyerId =
     isOfferManager(user) && typeof body.buyerId === 'string' && body.buyerId ? body.buyerId : user.id;
 
+  // New requests go to the head of the Affiliate department by default.
+  const managerId = await defaultOfferManagerId();
+
   const created = await prisma.offerRequest.create({
     data: {
       ...data,
       offerName,
       geo,
       buyerId,
+      managerId,
       stageLogs: { create: { toStage: 'NEW', actorId: user.id } },
       attachments: attachments.length
         ? { create: attachments.map((a) => ({ ...a, uploadedById: user.id })) }
@@ -108,6 +112,8 @@ export async function POST(req: NextRequest) {
     request: offerNotifySnapshot(created),
     actorId: user.id,
     type: OFFER_NOTIFICATION_TYPES.OFFER_CREATED,
+    // Every Affiliate Manager hears about new requests, not only the default assignee.
+    extraUserIds: await listAffiliateManagerIds(),
   });
 
   return NextResponse.json(created, { status: 201 });
