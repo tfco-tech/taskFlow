@@ -3,6 +3,7 @@ export const dynamic = 'force-dynamic';
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/auth';
 import { prisma } from '@/lib/prisma';
+import { parseOfferRoleInput } from '@/lib/offer-roles';
 import { hasAdminAccess } from '@/lib/admin-access';
 import { publishLive } from '@/lib/live-events';
 import { normalizeSlackListId } from '@/lib/slack-lists';
@@ -22,6 +23,8 @@ const adminDepartmentSelect = {
   slackChannelId: true,
   slackListId: true,
   forBuyerSlackRouting: true,
+  offerRole: true,
+  offerShareRequests: true,
 } as const;
 
 export async function GET() {
@@ -42,7 +45,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Доступ заборонено' }, { status: 403 });
   }
 
-  const { name, headId, slackChannelId, slackListId, forBuyerSlackRouting } = await req.json();
+  const { name, headId, slackChannelId, slackListId, forBuyerSlackRouting, offerRole, offerShareRequests } = await req.json();
   if (!name) return NextResponse.json({ error: 'Назва обовʼязкова' }, { status: 400 });
 
   try {
@@ -54,6 +57,8 @@ export async function POST(req: NextRequest) {
         slackListId:
           typeof slackListId === 'string' ? normalizeSlackListId(slackListId) : '',
         forBuyerSlackRouting: !!forBuyerSlackRouting,
+        offerRole: parseOfferRoleInput(offerRole) ?? null,
+        offerShareRequests: !!offerShareRequests,
       },
       select: adminDepartmentSelect,
     });

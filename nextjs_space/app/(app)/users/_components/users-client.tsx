@@ -13,6 +13,7 @@ import { Users, Plus, Pencil, Trash2, List, GitBranch, Copy, RefreshCw, ShieldCh
 import { toast } from 'sonner';
 import { useTranslation } from '@/context/locale-context';
 import { OrgChartView } from '@/components/org-chart-view';
+import { departmentOfferRole, effectiveOfferRole, OFFER_ROLES } from '@/lib/offer-roles';
 import { cn } from '@/lib/utils';
 import { generateSecurePassword } from '@/lib/password';
 import { SafeDate } from '@/components/safe-format';
@@ -42,6 +43,7 @@ export function UsersClient() {
     teamDepartments: [] as { departmentId: string; visibility: string }[],
     taskDepartments: [] as string[],
     canMultiAssign: false,
+    offerRole: '',
     isActive: true,
     isTechLead: false,
   });
@@ -88,6 +90,7 @@ export function UsersClient() {
       teamDepartments: [],
       taskDepartments: [],
       canMultiAssign: false,
+      offerRole: '',
       isActive: true,
       isTechLead: false,
     });
@@ -120,6 +123,7 @@ export function UsersClient() {
         ? u.taskDepartments.map((g: { departmentId: string }) => g.departmentId).filter(Boolean)
         : [],
       canMultiAssign: !!u?.canMultiAssign,
+      offerRole: u?.offerRole ?? '',
       isActive: u?.isActive !== false,
       isTechLead: !!u?.isTechLead,
     });
@@ -154,6 +158,7 @@ export function UsersClient() {
         departmentId: form.departmentId || null,
         isSuperAdmin: form.isSuperAdmin,
         canMultiAssign: form.canMultiAssign,
+        offerRole: form.offerRole || null,
         isActive: form.isActive,
         isTechLead: form.isTechLead,
         teamAccess: form.teamAccess,
@@ -366,6 +371,17 @@ export function UsersClient() {
                         {u?.canMultiAssign && (
                           <div className="sm:col-span-2 text-primary">{t('users.canMultiAssignBadge')}</div>
                         )}
+                        {(() => {
+                          const role = effectiveOfferRole({ offerRole: u?.offerRole, department: departments.find((d: any) => d?.id === u?.department?.id) });
+                          // Show granted roles, and an explicit "no access" override so it is not mistaken for a default.
+                          if (role === 'NONE' && u?.offerRole !== 'NONE') return null;
+                          return (
+                            <div className={role === 'NONE' ? 'sm:col-span-2 text-muted-foreground' : 'sm:col-span-2 text-primary'}>
+                              {t('users.offerRoleBadge', { role: t(`offerRole.${role}`) })}
+                              {!u?.offerRole && <span className="text-muted-foreground"> · {t('users.offerRoleFromDept')}</span>}
+                            </div>
+                          );
+                        })()}
                         <div className="sm:col-span-2">
                           <span>{t('users.teamAccessLabel')}:</span>{' '}
                           {u?.teamAccess === 'NONE'
@@ -689,6 +705,26 @@ export function UsersClient() {
                   <p className="text-xs text-muted-foreground mt-0.5">{t('users.canMultiAssignHint')}</p>
                 </div>
               </label>
+              <div className="space-y-2 rounded-lg border border-border p-3">
+                <Label>{t('users.offerRoleLabel')}</Label>
+                <select
+                  className="w-full h-10 rounded-lg border border-input bg-background px-3 text-sm"
+                  value={form.offerRole}
+                  onChange={(e) => setForm({ ...form, offerRole: e.target.value })}
+                >
+                  <option value="">
+                    {t('users.offerRoleInherit', {
+                      role: t(`offerRole.${departmentOfferRole(departments.find((d: any) => d?.id === form.departmentId))}`),
+                    })}
+                  </option>
+                  {OFFER_ROLES.map((r) => (
+                    <option key={r} value={r}>
+                      {t(`offerRole.${r}`)}
+                    </option>
+                  ))}
+                </select>
+                <p className="text-xs text-muted-foreground">{t('users.offerRoleHint')}</p>
+              </div>
               <label className="flex items-start gap-3 rounded-lg border border-border p-3 cursor-pointer">
                 <input
                   type="checkbox"

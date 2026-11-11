@@ -3,6 +3,7 @@ export const dynamic = 'force-dynamic';
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/auth';
 import { prisma } from '@/lib/prisma';
+import { parseOfferRoleInput } from '@/lib/offer-roles';
 import { hasAdminAccess } from '@/lib/admin-access';
 import { publishLive } from '@/lib/live-events';
 import { normalizeSlackListId } from '@/lib/slack-lists';
@@ -13,6 +14,8 @@ const adminDepartmentSelect = {
   slackChannelId: true,
   slackListId: true,
   forBuyerSlackRouting: true,
+  offerRole: true,
+  offerShareRequests: true,
   headId: true,
   head: { select: { id: true, name: true, email: true } },
   _count: { select: { employees: true, tasks: true } },
@@ -26,7 +29,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     return NextResponse.json({ error: 'Доступ заборонено' }, { status: 403 });
   }
   const { id } = await params;
-  const { name, headId, slackChannelId, slackListId, forBuyerSlackRouting } = await req.json();
+  const { name, headId, slackChannelId, slackListId, forBuyerSlackRouting, offerRole, offerShareRequests } = await req.json();
 
   const data: Record<string, unknown> = {};
   if (name !== undefined) data.name = name;
@@ -41,6 +44,12 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   if (forBuyerSlackRouting !== undefined) {
     data.forBuyerSlackRouting = !!forBuyerSlackRouting;
   }
+  if (offerRole !== undefined) {
+    const parsed = parseOfferRoleInput(offerRole);
+    if (parsed === undefined) return NextResponse.json({ error: 'Невірна роль для заявок на офери' }, { status: 400 });
+    data.offerRole = parsed;
+  }
+  if (offerShareRequests !== undefined) data.offerShareRequests = !!offerShareRequests;
 
   try {
     const dept = await prisma.department.update({

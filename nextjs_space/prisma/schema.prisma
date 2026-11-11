@@ -65,6 +65,8 @@ model User {
   teamShowAdmins Boolean   @default(false)
   /// May pick multiple executors when creating/editing tasks (admins always can)
   canMultiAssign Boolean   @default(false)
+  /// Role on /offers; null = inherit from the department (see lib/offer-roles.ts)
+  offerRole    OfferRole?
   departmentId String?
   department   Department? @relation("DepartmentEmployees", fields: [departmentId], references: [id])
   createdAt    DateTime    @default(now())
@@ -81,6 +83,10 @@ model User {
   newsReads    NewsRead[]
   teamDepartments UserTeamDepartment[]
   taskDepartments UserTaskDepartment[]
+  offerRequests   OfferRequest[] @relation("OfferRequestBuyer")
+  managedOfferRequests OfferRequest[] @relation("OfferRequestManager")
+  offerStageLogs  OfferRequestStageLog[]
+  offerComments   OfferRequestComment[]
 
   accounts Account[]
   sessions Session[]
@@ -151,6 +157,10 @@ model Department {
   slackListId    String   @default("")
   /// Include this department's users in domain-alert Slack routing (POST /api/v1/slack/domain-alerts)
   forBuyerSlackRouting Boolean @default(false)
+  /// Role of this department's users on /offers; null = auto (BUYER when forBuyerSlackRouting)
+  offerRole      OfferRole?
+  /// Buyers of this department see (and comment on) each other's offer requests
+  offerShareRequests Boolean @default(false)
   headId         String?
   head           User?    @relation("DepartmentHead", fields: [headId], references: [id])
   employees      User[]   @relation("DepartmentEmployees")
@@ -220,6 +230,8 @@ model Notification {
   actor     User?     @relation("NotificationActor", fields: [actorId], references: [id], onDelete: SetNull)
   taskId    String?
   task      Task?     @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  offerRequestId String?
+  offerRequest   OfferRequest? @relation(fields: [offerRequestId], references: [id], onDelete: SetNull)
   type      String
   payload   Json?
   readAt    DateTime?
@@ -228,6 +240,7 @@ model Notification {
   @@index([userId, readAt])
   @@index([userId, createdAt])
   @@index([taskId])
+  @@index([offerRequestId])
 }
 
 model Comment {
@@ -336,4 +349,94 @@ model NewsRead {
 
   @@id([newsId, userId])
   @@index([userId])
+}
+
+/// Access to offer requests (/offers). Admins always act as AFFILIATE.
+enum OfferRole {
+  NONE
+  BUYER
+  /// Sees and comments on every request (e.g. head of buying); cannot move stages
+  OBSERVER
+  AFFILIATE
+}
+
+/// Stages an offer request moves through (Affiliate Manager pipeline).
+enum OfferRequestStage {
+  NEW
+  IN_PROGRESS
+  DONE
+  REJECTED
+}
+
+/// Buyer's request to set up an offer; handled by an Affiliate Manager on /offers.
+model OfferRequest {
+  id                  String                   @id @default(cuid())
+  number              Int                      @unique @default(autoincrement())
+  offerName           String
+  geo                 String[]                 @default([])
+  notes               String?                  @db.Text
+  stage               OfferRequestStage        @default(NEW)
+  /// When the stage last changed (stale-request reminders)
+  stageChangedAt      DateTime                 @default(now())
+  /// Set once the stale reminder went out for the current stage; cleared on stage change.
+  staleReminderSentAt DateTime?
+  rejectReason        String?                  @db.Text
+  buyerId             String
+  buyer               User                     @relation("OfferRequestBuyer", fields: [buyerId], references: [id], onDelete: Cascade)
+  managerId           String?
+  manager             User?                    @relation("OfferRequestManager", fields: [managerId], references: [id], onDelete: SetNull)
+  stageLogs           OfferRequestStageLog[]
+  comments            OfferRequestComment[]
+  attachments         OfferRequestAttachment[]
+  notifications       Notification[]
+  createdAt           DateTime                 @default(now())
+  updatedAt           DateTime                 @updatedAt
+
+  @@index([stage])
+  @@index([buyerId])
+  @@index([managerId])
+}
+
+model OfferRequestStageLog {
+  id        String             @id @default(cuid())
+  requestId String
+  request   OfferRequest       @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  fromStage OfferRequestStage?
+  toStage   OfferRequestStage
+  actorId   String?
+  actor     User?              @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  comment   String?            @db.Text
+  createdAt DateTime           @default(now())
+
+  @@index([requestId, createdAt])
+}
+
+model OfferRequestComment {
+  id          String                   @id @default(cuid())
+  text        String                   @db.Text
+  requestId   String
+  request     OfferRequest             @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  authorId    String
+  author      User                     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  attachments OfferRequestAttachment[]
+  createdAt   DateTime                 @default(now())
+  updatedAt   DateTime                 @updatedAt
+
+  @@index([requestId])
+}
+
+model OfferRequestAttachment {
+  id               String               @id @default(cuid())
+  fileName         String
+  contentType      String
+  cloudStoragePath String
+  requestId        String
+  request          OfferRequest         @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  commentId        String?
+  comment          OfferRequestComment? @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  uploadedById     String
+  createdAt        DateTime             @default(now())
+
+  @@index([requestId])
+  @@index([commentId])
 }

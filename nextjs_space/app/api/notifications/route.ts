@@ -24,6 +24,7 @@ export async function GET(req: NextRequest) {
       include: {
         actor: { select: { id: true, name: true, login: true } },
         task: { select: { id: true, title: true, number: true } },
+        offerRequest: { select: { id: true, offerName: true, number: true } },
       },
       orderBy: { createdAt: 'desc' },
       take: limit,

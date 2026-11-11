@@ -77,7 +77,8 @@
     "news": "News",
     "logout": "Log out",
     "language": "Language",
-    "system": "Server status"
+    "system": "Server status",
+    "offers": "Offer requests"
   },
   "system": {
     "title": "Server status",
@@ -386,7 +387,14 @@
     "deleteConfirm": "Delete department?",
     "created": "Department created",
     "updated": "Department updated",
-    "deleted": "Department deleted"
+    "deleted": "Department deleted",
+    "offerRoleLabel": "Offer requests",
+    "offerRoleAuto": "Automatic ({role})",
+    "offerRoleHint": "Role of everyone in this department on the Offer requests tab. \"Automatic\" means buyers when the department is in buyer routing. You can override it per user in their settings.",
+    "offerRoleBadge": "Offers: {role}",
+    "offerShareLabel": "Buyers in this department see each other’s requests",
+    "offerShareHint": "On — every buyer sees and can comment on all requests from their department, but edits and deletes only their own. Off — everyone sees only their own requests.",
+    "offerShareBadge": "shared requests"
   },
   "users": {
     "title": "Users",
@@ -448,7 +456,12 @@
     "slackNamePlaceholder": "@slack.user",
     "contactRequired": "Fill in login, email, Telegram, Slack ID, and Slack name",
     "viewList": "List",
-    "viewChart": "Structure"
+    "viewChart": "Structure",
+    "offerRoleLabel": "Offer requests",
+    "offerRoleHint": "The role normally comes from the department. Pick another value to override it for this user. Admins always have Affiliate Manager access.",
+    "offerRoleInherit": "Same as department ({role})",
+    "offerRoleBadge": "Offer requests: {role}",
+    "offerRoleFromDept": "from department"
   },
   "orgChart": {
     "title": "Team Structure",
@@ -491,6 +504,14 @@
       "priority": "priority",
       "deadline": "deadline",
       "department": "department"
+    },
+    "offer": {
+      "created": "{actor} submitted offer request “{title}”",
+      "stage": "{actor} moved “{title}” to “{stage}”",
+      "updated": "{actor} updated offer request “{title}”",
+      "comment": "{actor} commented on “{title}”",
+      "mention": "{actor} mentioned you in “{title}”",
+      "stale": "“{title}” has been in “{stage}” for {days} days"
     }
   },
   "products": {
@@ -571,5 +592,127 @@
     "next": "Next",
     "popupLogin": "News after login",
     "popupUrgent": "Urgent announcement"
+  },
+  "offers": {
+    "title": "Offer requests",
+    "subtitleBuyer": "Request an offer to be set up and watch it move across the columns.",
+    "subtitleManager": "All buyer requests. Drag cards between columns.",
+    "create": "New request",
+    "createTitle": "New offer request",
+    "createSubtitle": "The offer name and GEO are enough — the Affiliate Manager will ask the rest in comments.",
+    "created": "Request created",
+    "saved": "Saved",
+    "searchPlaceholder": "Search by name, buyer, OR number…",
+    "allStages": "All stages",
+    "scopeAll": "All requests",
+    "scopeMine": "Mine",
+    "scopeUnassigned": "Unassigned",
+    "allBuyers": "All buyers",
+    "geoFilter": "GEO",
+    "emptyNone": "No requests yet",
+    "emptyFiltered": "Nothing matches the filters",
+    "kanbanHint": "Drag a card to another column to change its stage.",
+    "kanbanHintBuyer": "The Affiliate Manager moves the cards — here you can see where your request is.",
+    "unassigned": "Unassigned",
+    "buyerMe": "Me",
+    "attachmentsHint": "Screenshots or terms, if any. You can paste from the clipboard.",
+    "duplicateTitle": "A similar open request already exists:",
+    "duplicateHint": "Check it is not a duplicate. If it is a different request, create it anyway.",
+    "createAnyway": "Create anyway",
+    "stageChanged": "Stage changed",
+    "rejectTitle": "Reject request",
+    "rejectReasonLabel": "Rejection reason",
+    "rejectReasonPlaceholder": "Optional — the buyer will see it on the request",
+    "rejectConfirm": "Reject",
+    "history": "Stage history",
+    "files": "Files",
+    "cannotRemoveFile": "You can only remove your own files",
+    "comments": "Comments",
+    "noComments": "No comments yet",
+    "sendComment": "Send",
+    "notFound": "Request not found or access denied",
+    "backToList": "Back to requests",
+    "delete": "Delete request",
+    "deleteConfirm": "Delete this request? This cannot be undone.",
+    "deleted": "Request deleted",
+    "stage": {
+      "NEW": "New",
+      "IN_PROGRESS": "In progress",
+      "DONE": "Set up",
+      "REJECTED": "Rejected"
+    },
+    "field": {
+      "offerName": "Offer name",
+      "geo": "GEO",
+      "notes": "Comment",
+      "buyer": "Buyer",
+      "manager": "Affiliate Manager"
+    },
+    "placeholder": {
+      "offerName": "e.g. SuperSlots Casino",
+      "notes": "Optional"
+    },
+    "subtitleBuyerDept": "Your department’s requests. Submit a new one or follow how the others move.",
+    "scopeDepartment": "Department requests",
+    "requestedBy": "Requested by",
+    "copy": "Copy",
+    "openSlack": "Message in Slack",
+    "openTelegram": "Message in Telegram",
+    "noContacts": "No contacts in the user profile",
+    "mine": "Mine",
+    "staleTip": "This request has been on this stage for {days} days",
+    "waitingDays": "{days}d",
+    "emptyFilteredHint": "Try changing or resetting the filters.",
+    "emptyManagerHint": "New buyer requests will show up here, and you will be notified.",
+    "emptyBuyerHint": "Describe the offer you need set up — an Affiliate Manager will pick it up.",
+    "resetFilters": "Reset filters",
+    "dropHint": "Drop here",
+    "columnEmpty": "Empty",
+    "geoRemove": "Remove {geo}",
+    "geoPlaceholder": "Type a code and press Enter",
+    "geoPopular": "Popular:",
+    "optional": "optional",
+    "submitShortcut": "Ctrl + Enter to send",
+    "submit": "Send request",
+    "progress": "Request progress",
+    "action": {
+      "take": "Take it",
+      "reject": "Reject",
+      "done": "Offer set up",
+      "backToNew": "Back to new",
+      "reopen": "Reopen"
+    },
+    "status": {
+      "NEW": "Request received. An Affiliate Manager will pick it up soon — you will be notified.",
+      "IN_PROGRESS": "{manager} is working on this request. Ask questions in the comments below.",
+      "DONE": "The offer is set up. You can start sending traffic.",
+      "REJECTED": "Unfortunately, this offer could not be set up."
+    },
+    "affiliateManager": "Affiliate Manager",
+    "onStageSince": "on this stage {time}",
+    "youRequested": "Your request",
+    "requestedByName": "From {name}",
+    "details": "Request details",
+    "notSpecified": "Not specified",
+    "noCommentsManager": "No comments yet. Ask the buyer if something is missing.",
+    "noCommentsBuyer": "No comments yet. Clarify details with the Affiliate Manager here.",
+    "you": "You",
+    "commentPlaceholder": "Write a comment… @login to mention a colleague",
+    "sendShortcut": "Ctrl + Enter to send",
+    "assignToMe": "Assign to me",
+    "notAssignedYet": "Not assigned yet",
+    "historyMoved": "Moved to {stage}",
+    "historyCreated": "Request created",
+    "subtitleObserver": "All buyer requests — to view and comment. The Affiliate Manager moves the stages.",
+    "attachFile": "Attach file",
+    "removeFile": "Remove {name}",
+    "composerHint": "Ctrl + Enter to send · paste or drop files",
+    "stepUpcoming": "next"
+  },
+  "offerRole": {
+    "NONE": "No access",
+    "BUYER": "Buyer",
+    "AFFILIATE": "Affiliate Manager",
+    "OBSERVER": "View all requests"
   }
 }

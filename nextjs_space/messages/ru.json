@@ -77,7 +77,8 @@
     "news": "Новости",
     "logout": "Выйти",
     "language": "Язык",
-    "system": "Состояние сервера"
+    "system": "Состояние сервера",
+    "offers": "Заявки на офферы"
   },
   "system": {
     "title": "Состояние сервера",
@@ -386,7 +387,14 @@
     "deleteConfirm": "Удалить отдел?",
     "created": "Отдел создан",
     "updated": "Отдел обновлён",
-    "deleted": "Отдел удалён"
+    "deleted": "Отдел удалён",
+    "offerRoleLabel": "Заявки на офферы",
+    "offerRoleAuto": "Автоматически ({role})",
+    "offerRoleHint": "Роль всех пользователей подразделения во вкладке «Заявки на офферы». «Автоматически» — байеры, если подразделение входит в маршрутизацию баеров. Для отдельного пользователя роль можно изменить в его настройках.",
+    "offerRoleBadge": "Офферы: {role}",
+    "offerShareLabel": "Байеры подразделения видят заявки друг друга",
+    "offerShareHint": "Включено — каждый байер видит и может комментировать все заявки своего подразделения. Редактировать и удалять можно только свои. Выключено — каждый видит только свои заявки.",
+    "offerShareBadge": "общие заявки"
   },
   "users": {
     "title": "Пользователи",
@@ -448,7 +456,12 @@
     "slackNamePlaceholder": "@slack.user",
     "contactRequired": "Заполните логин, email, Telegram, Slack ID и Slack name",
     "viewList": "Список",
-    "viewChart": "Структура"
+    "viewChart": "Структура",
+    "offerRoleLabel": "Заявки на офферы",
+    "offerRoleHint": "Обычно роль берётся из подразделения. Выберите другое значение, чтобы переопределить её для этого пользователя. Админы всегда имеют доступ Affiliate Manager.",
+    "offerRoleInherit": "Как у подразделения ({role})",
+    "offerRoleBadge": "Заявки на офферы: {role}",
+    "offerRoleFromDept": "из подразделения"
   },
   "orgChart": {
     "title": "Структура команды",
@@ -491,6 +504,14 @@
       "priority": "приоритет",
       "deadline": "дедлайн",
       "department": "отдел"
+    },
+    "offer": {
+      "created": "{actor} подал(а) заявку на оффер «{title}»",
+      "stage": "{actor} перевёл(а) заявку «{title}» на этап «{stage}»",
+      "updated": "{actor} обновил(а) заявку «{title}»",
+      "comment": "{actor} прокомментировал(а) заявку «{title}»",
+      "mention": "{actor} упомянул(а) вас в заявке «{title}»",
+      "stale": "Заявка «{title}» уже {days} дн. на этапе «{stage}»"
     }
   },
   "products": {
@@ -571,5 +592,127 @@
     "next": "Далее",
     "popupLogin": "Новости после входа",
     "popupUrgent": "Срочное объявление"
+  },
+  "offers": {
+    "title": "Заявки на офферы",
+    "subtitleBuyer": "Подайте заявку на заведение оффера и следите, как она движется по колонкам.",
+    "subtitleManager": "Все заявки байеров. Перетаскивайте карточки между колонками.",
+    "create": "Новая заявка",
+    "createTitle": "Новая заявка на оффер",
+    "createSubtitle": "Достаточно названия оффера и GEO — остальное Affiliate Manager уточнит в комментариях.",
+    "created": "Заявка создана",
+    "saved": "Сохранено",
+    "searchPlaceholder": "Поиск по названию, байеру, OR-номеру…",
+    "allStages": "Все этапы",
+    "scopeAll": "Все заявки",
+    "scopeMine": "Мои",
+    "scopeUnassigned": "Без менеджера",
+    "allBuyers": "Все байеры",
+    "geoFilter": "GEO",
+    "emptyNone": "Заявок пока нет",
+    "emptyFiltered": "Ничего не найдено по фильтрам",
+    "kanbanHint": "Перетащите карточку в другую колонку, чтобы сменить этап.",
+    "kanbanHintBuyer": "Карточки переносит Affiliate Manager — здесь видно, на каком этапе ваша заявка.",
+    "unassigned": "Не назначен",
+    "buyerMe": "Я",
+    "attachmentsHint": "Скриншоты или условия, если есть. Можно вставить из буфера.",
+    "duplicateTitle": "Похожая открытая заявка уже существует:",
+    "duplicateHint": "Проверьте, не дубль ли это. Если это другая заявка — создайте её всё равно.",
+    "createAnyway": "Создать всё равно",
+    "stageChanged": "Этап изменён",
+    "rejectTitle": "Отказать в заявке",
+    "rejectReasonLabel": "Причина отказа",
+    "rejectReasonPlaceholder": "Необязательно — байер увидит её в заявке",
+    "rejectConfirm": "Отказать",
+    "history": "История этапов",
+    "files": "Файлы",
+    "cannotRemoveFile": "Удалять можно только свои файлы",
+    "comments": "Комментарии",
+    "noComments": "Комментариев пока нет",
+    "sendComment": "Отправить",
+    "notFound": "Заявка не найдена или доступ запрещён",
+    "backToList": "К заявкам",
+    "delete": "Удалить заявку",
+    "deleteConfirm": "Удалить заявку? Действие нельзя отменить.",
+    "deleted": "Заявка удалена",
+    "stage": {
+      "NEW": "Новая",
+      "IN_PROGRESS": "В работе",
+      "DONE": "Заведено",
+      "REJECTED": "Отказ"
+    },
+    "field": {
+      "offerName": "Название оффера",
+      "geo": "GEO",
+      "notes": "Комментарий",
+      "buyer": "Байер",
+      "manager": "Affiliate Manager"
+    },
+    "placeholder": {
+      "offerName": "Напр. SuperSlots Casino",
+      "notes": "Необязательно"
+    },
+    "subtitleBuyerDept": "Заявки вашего подразделения. Подайте новую или следите, как движутся текущие.",
+    "scopeDepartment": "Заявки подразделения",
+    "requestedBy": "Кто подал заявку",
+    "copy": "Скопировать",
+    "openSlack": "Написать в Slack",
+    "openTelegram": "Написать в Telegram",
+    "noContacts": "Контакты не указаны в профиле пользователя",
+    "mine": "Моя",
+    "staleTip": "Заявка уже {days} дн. на этом этапе",
+    "waitingDays": "{days} дн.",
+    "emptyFilteredHint": "Попробуйте изменить или сбросить фильтры.",
+    "emptyManagerHint": "Новые заявки байеров появятся здесь, и вы получите уведомление.",
+    "emptyBuyerHint": "Опишите оффер, который нужно завести, — Affiliate Manager возьмёт заявку в работу.",
+    "resetFilters": "Сбросить фильтры",
+    "dropHint": "Перетащите сюда",
+    "columnEmpty": "Пусто",
+    "geoRemove": "Убрать {geo}",
+    "geoPlaceholder": "Введите код и нажмите Enter",
+    "geoPopular": "Часто:",
+    "optional": "необязательно",
+    "submitShortcut": "Ctrl + Enter — отправить",
+    "submit": "Отправить заявку",
+    "progress": "Прогресс заявки",
+    "action": {
+      "take": "Взять в работу",
+      "reject": "Отказать",
+      "done": "Оффер заведён",
+      "backToNew": "Вернуть в новые",
+      "reopen": "Вернуть в работу"
+    },
+    "status": {
+      "NEW": "Заявка получена. Affiliate Manager скоро возьмёт её в работу — вам придёт уведомление.",
+      "IN_PROGRESS": "{manager} работает над заявкой. Вопросы — в комментариях ниже.",
+      "DONE": "Оффер заведён. Можно запускать трафик.",
+      "REJECTED": "К сожалению, этот оффер не удалось завести."
+    },
+    "affiliateManager": "Affiliate Manager",
+    "onStageSince": "на этапе {time}",
+    "youRequested": "Ваша заявка",
+    "requestedByName": "От {name}",
+    "details": "Детали заявки",
+    "notSpecified": "Не указано",
+    "noCommentsManager": "Комментариев пока нет. Задайте байеру вопрос, если чего-то не хватает.",
+    "noCommentsBuyer": "Комментариев пока нет. Здесь можно уточнить детали с Affiliate Manager.",
+    "you": "Вы",
+    "commentPlaceholder": "Напишите комментарий… @логин — упомянуть коллегу",
+    "sendShortcut": "Ctrl + Enter — отправить",
+    "assignToMe": "Назначить меня",
+    "notAssignedYet": "Ещё не назначен",
+    "historyMoved": "Перемещено: {stage}",
+    "historyCreated": "Заявка создана",
+    "subtitleObserver": "Все заявки байеров — для просмотра и комментариев. Этапы ведёт Affiliate Manager.",
+    "attachFile": "Прикрепить файл",
+    "removeFile": "Убрать {name}",
+    "composerHint": "Ctrl + Enter — отправить · файлы можно вставить или перетащить",
+    "stepUpcoming": "далее"
+  },
+  "offerRole": {
+    "NONE": "Без доступа",
+    "BUYER": "Байер",
+    "AFFILIATE": "Affiliate Manager",
+    "OBSERVER": "Просмотр всех заявок"
   }
 }

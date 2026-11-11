@@ -12,6 +12,7 @@ import { useLiveRefresh } from '@/context/live-updates-context';
 import { SafeDate } from '@/components/safe-format';
 import { formatDeadlineDate } from '@/lib/date-format';
 import { formatTaskRef } from '@/lib/task-ref';
+import { formatOfferRef } from '@/lib/offer-stages';
 
 type NotificationItem = {
   id: string;
@@ -21,7 +22,20 @@ type NotificationItem = {
   createdAt: string;
   actor?: { id: string; name: string; login: string } | null;
   task?: { id: string; title: string; number?: number | null } | null;
+  offerRequest?: { id: string; offerName: string; number?: number | null } | null;
 };
+
+function offerNotificationMessage(
+  t: (key: string, params?: Record<string, string | number>) => string,
+  n: NotificationItem,
+): string {
+  const number = n.payload?.offerNumber != null ? Number(n.payload.offerNumber) : n.offerRequest?.number ?? null;
+  const title = formatOfferRef(number, String(n.payload?.offerName ?? n.offerRequest?.offerName ?? ''));
+  const actor = n.actor?.name || n.actor?.login || t('notifications.someone');
+  const stage = n.payload?.stage ? t(`offers.stage.${String(n.payload.stage)}`) : '';
+  const key = n.type.replace(/^OFFER_/, '').toLowerCase();
+  return t(`notifications.offer.${key}`, { actor, title, stage, days: String(n.payload?.days ?? '') });
+}
 
 type Props = {
   collapsed?: boolean;
@@ -42,6 +56,7 @@ function notificationMessage(
     number,
     String(n.payload?.taskTitle ?? n.task?.title ?? t('notifications.unknownTask')),
   );
+  if (n.type.startsWith('OFFER_')) return offerNotificationMessage(t, n);
   const actor = n.actor?.name || n.actor?.login || t('notifications.someone');
 
   switch (n.type) {
@@ -198,7 +213,13 @@ export function NotificationsBell({ collapsed }: Props) {
           ) : (
             <ul className="divide-y divide-border">
               {items.map((n) => {
-                const href = n.task?.id ? `/tasks/${n.task.id}` : '/tasks';
+                const href = n.type.startsWith('OFFER_')
+                  ? n.offerRequest?.id
+                    ? `/offers/${n.offerRequest.id}`
+                    : '/offers'
+                  : n.task?.id
+                    ? `/tasks/${n.task.id}`
+                    : '/tasks';
                 const unread = !n.readAt;
                 return (
                   <li key={n.id}>

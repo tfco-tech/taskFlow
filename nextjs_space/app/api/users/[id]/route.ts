@@ -3,6 +3,7 @@ export const dynamic = 'force-dynamic';
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/auth';
 import { prisma } from '@/lib/prisma';
+import { parseOfferRoleInput } from '@/lib/offer-roles';
 import { hasAdminAccess } from '@/lib/admin-access';
 import { passwordFields } from '@/lib/user-password';
 import { deleteUserWithRelations } from '@/lib/user-delete';
@@ -26,6 +27,7 @@ const adminUserSelect = {
   teamAccess: true,
   teamShowAdmins: true,
   canMultiAssign: true,
+  offerRole: true,
   passwordPlain: true,
   isSuperAdmin: true,
   isTechLead: true,
@@ -90,6 +92,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     teamDepartments,
     taskDepartments,
     canMultiAssign,
+    offerRole,
     isActive,
     isTechLead,
   } = body;
@@ -105,6 +108,11 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   if (departmentId !== undefined) data.departmentId = departmentId || null;
   if (isSuperAdmin !== undefined) data.isSuperAdmin = !!isSuperAdmin;
   if (canMultiAssign !== undefined) data.canMultiAssign = !!canMultiAssign;
+  if (offerRole !== undefined) {
+    const parsed = parseOfferRoleInput(offerRole);
+    if (parsed === undefined) return NextResponse.json({ error: 'Невірна роль для заявок на офери' }, { status: 400 });
+    data.offerRole = parsed;
+  }
   if (isActive !== undefined) data.isActive = !!isActive;
   if (isTechLead !== undefined) data.isTechLead = !!isTechLead;
   if (teamAccess !== undefined) {

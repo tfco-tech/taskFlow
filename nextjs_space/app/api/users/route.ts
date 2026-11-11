@@ -3,6 +3,7 @@ export const dynamic = 'force-dynamic';
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/auth';
 import { prisma } from '@/lib/prisma';
+import { parseOfferRoleInput } from '@/lib/offer-roles';
 import { hasAdminAccess } from '@/lib/admin-access';
 import { passwordFields } from '@/lib/user-password';
 import { nameFromLogin, normalizeLogin } from '@/lib/user-display-name';
@@ -41,6 +42,7 @@ const publicUserSelect = {
   teamAccess: true,
   teamShowAdmins: true,
   canMultiAssign: true,
+  offerRole: true,
   department: { select: { id: true, name: true } },
   createdAt: true,
 } as const;
@@ -122,6 +124,7 @@ export async function POST(req: NextRequest) {
       teamDepartments,
       taskDepartments,
       canMultiAssign,
+      offerRole,
       isActive,
       isTechLead,
     } = body;
@@ -182,6 +185,7 @@ export async function POST(req: NextRequest) {
         departmentId: departmentId || null,
         isSuperAdmin: !!isSuperAdmin,
         canMultiAssign: !!canMultiAssign,
+        offerRole: parseOfferRoleInput(offerRole) ?? null,
         isActive: isActive === undefined ? true : !!isActive,
         isTechLead: !!isTechLead,
         teamAccess: normalizedTeamAccess,

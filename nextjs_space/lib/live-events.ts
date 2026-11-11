@@ -7,7 +7,9 @@ export type LiveTopic =
   | 'departments'
   | 'org'
   | 'products'
-  | 'news';
+  | 'news'
+  | 'offers'
+  | 'offer';
 
 export type LiveEvent = {
   topic: LiveTopic;

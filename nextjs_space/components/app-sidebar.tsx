@@ -15,6 +15,7 @@ import {
   GitBranch,
   LayoutGrid,
   Newspaper,
+  Handshake,
   X,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -30,6 +31,7 @@ import { useTranslation } from '@/context/locale-context';
 import { useLiveRefresh } from '@/context/live-updates-context';
 import { hasAdminAccess } from '@/lib/admin-access';
 import { canAccessTeamTab } from '@/lib/team-access';
+import { canUseOffers } from '@/lib/offer-stages';
 
 interface SidebarProps {
   user: {
@@ -40,6 +42,8 @@ interface SidebarProps {
     departmentId: string | null;
     isSuperAdmin?: boolean;
     teamAccess?: string;
+    canRequestOffers?: boolean;
+    isAffiliateManager?: boolean;
   };
   mobileOpen?: boolean;
   onMobileClose?: () => void;
@@ -87,6 +91,7 @@ export function AppSidebar({ user, mobileOpen = false, onMobileClose }: SidebarP
     { href: '/dashboard', label: t('nav.dashboard'), icon: LayoutDashboard },
     { href: '/tasks', label: t('nav.tasks'), icon: ListTodo },
     { href: '/news', label: t('nav.news'), icon: Newspaper, badge: newsUnread },
+    ...(canUseOffers(user) ? [{ href: '/offers', label: t('nav.offers'), icon: Handshake }] : []),
     ...(canAccessTeamTab(user)
       ? [{ href: '/team', label: t('nav.team'), icon: GitBranch }]
       : []),

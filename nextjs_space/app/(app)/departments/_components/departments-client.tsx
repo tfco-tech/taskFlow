@@ -13,6 +13,7 @@ import { Building2, Plus, Pencil, Trash2, Users, Copy } from 'lucide-react';
 import { toast } from 'sonner';
 import { useTranslation } from '@/context/locale-context';
 import { useLiveRefresh } from '@/context/live-updates-context';
+import { departmentOfferRole, OFFER_ROLES } from '@/lib/offer-roles';
 
 export function DepartmentsClient() {
   const { t } = useTranslation();
@@ -26,6 +27,8 @@ export function DepartmentsClient() {
   const [slackChannelId, setSlackChannelId] = useState('');
   const [slackListId, setSlackListId] = useState('');
   const [forBuyerSlackRouting, setForBuyerSlackRouting] = useState(false);
+  const [offerRole, setOfferRole] = useState('');
+  const [offerShareRequests, setOfferShareRequests] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const fetchData = useCallback(() => {
@@ -55,6 +58,8 @@ export function DepartmentsClient() {
     setSlackChannelId('');
     setSlackListId('');
     setForBuyerSlackRouting(false);
+    setOfferRole('');
+    setOfferShareRequests(false);
     setShowDialog(true);
   }
   function openEdit(dept: any) {
@@ -64,6 +69,8 @@ export function DepartmentsClient() {
     setSlackChannelId(dept?.slackChannelId ?? '');
     setSlackListId(dept?.slackListId ?? '');
     setForBuyerSlackRouting(!!dept?.forBuyerSlackRouting);
+    setOfferRole(dept?.offerRole ?? '');
+    setOfferShareRequests(!!dept?.offerShareRequests);
     setShowDialog(true);
   }
 
@@ -91,6 +98,8 @@ export function DepartmentsClient() {
           slackChannelId: slackChannelId.trim(),
           slackListId: slackListId.trim(),
           forBuyerSlackRouting,
+          offerRole: offerRole || null,
+          offerShareRequests,
         }),
       });
       if (!res.ok) { const data = await res.json(); toast.error(data?.error ?? t('common.error')); return; }
@@ -142,6 +151,12 @@ export function DepartmentsClient() {
                           {dept?.forBuyerSlackRouting && (
                             <span className="inline-flex rounded-full bg-primary/15 px-2 py-0.5 text-xs text-primary">
                               {t('departments.buyerRoutingBadge')}
+                            </span>
+                          )}
+                          {departmentOfferRole(dept) !== 'NONE' && (
+                            <span className="inline-flex rounded-full bg-primary/15 px-2 py-0.5 text-xs text-primary">
+                              {t('departments.offerRoleBadge', { role: t(`offerRole.${departmentOfferRole(dept)}`) })}
+                              {departmentOfferRole(dept) === 'BUYER' && dept?.offerShareRequests ? ` · ${t('departments.offerShareBadge')}` : ''}
                             </span>
                           )}
                         </div>
@@ -243,6 +258,40 @@ export function DepartmentsClient() {
                   <p className="text-xs text-muted-foreground mt-0.5">{t('departments.buyerRoutingHint')}</p>
                 </div>
               </label>
+              <div className="space-y-2">
+                <Label>{t('departments.offerRoleLabel')}</Label>
+                <select
+                  className="w-full h-10 rounded-lg border border-input bg-background px-3 text-sm"
+                  value={offerRole}
+                  onChange={(e) => setOfferRole(e.target.value)}
+                >
+                  <option value="">
+                    {t('departments.offerRoleAuto', {
+                      role: t(`offerRole.${departmentOfferRole({ forBuyerSlackRouting })}`),
+                    })}
+                  </option>
+                  {OFFER_ROLES.map((r) => (
+                    <option key={r} value={r}>
+                      {t(`offerRole.${r}`)}
+                    </option>
+                  ))}
+                </select>
+                <p className="text-xs text-muted-foreground">{t('departments.offerRoleHint')}</p>
+              </div>
+              {departmentOfferRole({ offerRole: offerRole || null, forBuyerSlackRouting }) === 'BUYER' && (
+                <label className="flex items-start gap-3 rounded-lg border border-border p-3 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    className="mt-1"
+                    checked={offerShareRequests}
+                    onChange={(e) => setOfferShareRequests(e.target.checked)}
+                  />
+                  <div>
+                    <p className="text-sm font-medium">{t('departments.offerShareLabel')}</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">{t('departments.offerShareHint')}</p>
+                  </div>
+                </label>
+              )}
               <div className="flex justify-end gap-2">
                 <Button type="button" variant="outline" onClick={() => setShowDialog(false)}>{t('common.cancel')}</Button>
                 <Button type="submit" loading={saving}>{t('common.save')}</Button>
