@@ -27,7 +27,7 @@ import { cn } from '@/lib/utils';
 import { formatDateTime } from '@/lib/date-format';
 import { formatRelativeTime } from '@/lib/offer-time';
 import { describeFailedUploads, uploadFilesOnly } from '@/lib/upload-attachment-client';
-import { formatOfferNumber } from '@/lib/offer-stages';
+import { formatOfferNumber, offerDisplayTitle } from '@/lib/offer-stages';
 
 type Person = { id: string; name: string; login: string };
 type Attachment = { id: string; fileName: string; contentType: string; url: string; uploadedById: string };
@@ -296,7 +296,7 @@ export function OfferDetailClient({ offerId, userId }: { offerId: string; userId
                   </span>
                 )}
               </div>
-              <h1 className="text-xl font-bold leading-tight break-words sm:text-2xl">{offer.offerName}</h1>
+              <h1 className="text-xl font-bold leading-tight break-words sm:text-2xl">{offerDisplayTitle(offer) || formatOfferNumber(offer.number)}</h1>
               <p className="text-sm text-muted-foreground">
                 {isOwn ? t('offers.youRequested') : t('offers.requestedByName', { name: offer.buyer.name })} ·{' '}
                 <span title={formatDateTime(offer.createdAt)}>{formatRelativeTime(offer.createdAt, locale)}</span>
@@ -358,24 +358,28 @@ export function OfferDetailClient({ offerId, userId }: { offerId: string; userId
                   <Input id="edit-name" value={form.offerName} onChange={(e) => setForm({ ...form, offerName: e.target.value })} />
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="edit-geo" className="text-xs text-muted-foreground">{t('offers.field.geo')}</Label>
-                  <OfferGeoInput id="edit-geo" value={form.geo} onChange={(geo) => setForm({ ...form, geo })} showSuggestions={false} />
+                  <Label htmlFor="edit-notes" className="text-xs text-muted-foreground">{t('offers.field.notes')}</Label>
+                  <Textarea id="edit-notes" rows={6} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="edit-notes" className="text-xs text-muted-foreground">{t('offers.field.notes')}</Label>
-                  <Textarea id="edit-notes" rows={4} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
+                  <Label htmlFor="edit-geo" className="text-xs text-muted-foreground">{t('offers.field.geo')}</Label>
+                  <OfferGeoInput id="edit-geo" value={form.geo} onChange={(geo) => setForm({ ...form, geo })} showSuggestions={false} />
                 </div>
                 <div className="flex justify-end gap-2">
                   <Button variant="ghost" size="sm" onClick={() => setEditing(false)}>
                     {t('common.cancel')}
                   </Button>
-                  <Button size="sm" loading={saving} disabled={!form.offerName.trim()} onClick={() => void saveEdit()}>
+                  <Button size="sm" loading={saving} disabled={!form.offerName.trim() && !form.notes.trim()} onClick={() => void saveEdit()}>
                     {t('common.save')}
                   </Button>
                 </div>
               </div>
             ) : (
               <dl className="grid gap-x-8 gap-y-5 sm:grid-cols-[120px_minmax(0,1fr)]">
+                <dt className="text-sm text-muted-foreground">{t('offers.field.notes')}</dt>
+                <dd className="whitespace-pre-wrap text-sm leading-relaxed text-foreground/90">
+                  {offer.notes || <span className="text-muted-foreground">{t('offers.notSpecified')}</span>}
+                </dd>
                 <dt className="text-sm text-muted-foreground">{t('offers.field.geo')}</dt>
                 <dd>
                   {offer.geo.length ? (
@@ -389,10 +393,6 @@ export function OfferDetailClient({ offerId, userId }: { offerId: string; userId
                   ) : (
                     <span className="text-sm text-muted-foreground">{t('offers.notSpecified')}</span>
                   )}
-                </dd>
-                <dt className="text-sm text-muted-foreground">{t('offers.field.notes')}</dt>
-                <dd className="whitespace-pre-wrap text-sm leading-relaxed text-foreground/90">
-                  {offer.notes || <span className="text-muted-foreground">{t('offers.notSpecified')}</span>}
                 </dd>
                 {offer.attachments.length > 0 && (
                   <>
@@ -617,7 +617,7 @@ export function OfferDetailClient({ offerId, userId }: { offerId: string; userId
       {rejecting && (
         <OfferRejectDialog
           offerId={offerId}
-          offerName={offer.offerName}
+          offerName={offerDisplayTitle(offer)}
           onClose={() => setRejecting(false)}
           onDone={() => {
             setRejecting(false);

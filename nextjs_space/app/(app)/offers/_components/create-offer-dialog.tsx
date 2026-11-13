@@ -1,7 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import Link from 'next/link';
+import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -10,16 +9,13 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { TaskFileUploadField } from '@/components/task-attachments';
 import { filesFromPaste } from '@/components/file-drop-zone';
-import { OfferStageBadge } from '@/components/offer-stage-badge';
-import { useTranslation } from '@/context/locale-context';
-import { describeFailedUploads, uploadFilesOnly, type UploadedFile } from '@/lib/upload-attachment-client';
-import { formatOfferNumber } from '@/lib/offer-stages';
 import { OfferGeoInput } from '@/components/offer-geo-input';
+import { useTranslation } from '@/context/locale-context';
+import { describeFailedUploads, uploadFilesOnly } from '@/lib/upload-attachment-client';
 
 type Person = { id: string; name: string; login: string };
-type Duplicate = { id: string; number: number; offerName: string; geo: string[]; stage: string; buyer: { name: string } | null };
 
-/** Minimal request: offer name, GEO, optional comment and files. */
+/** A request is a title (optional) and a description; GEO and files are extras. Requests are not unique. */
 export function CreateOfferDialog({
   isManager,
   currentUserId,
@@ -32,16 +28,14 @@ export function CreateOfferDialog({
   onCreated: () => void;
 }) {
   const { t } = useTranslation();
-  const [offerName, setOfferName] = useState('');
+  const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
   const [geo, setGeo] = useState<string[]>([]);
-  const [notes, setNotes] = useState('');
   const [buyerId, setBuyerId] = useState(currentUserId);
   const [buyers, setBuyers] = useState<Person[]>([]);
   const [files, setFiles] = useState<File[]>([]);
-  const [duplicates, setDuplicates] = useState<Duplicate[] | null>(null);
   const [loading, setLoading] = useState(false);
-  // Files already uploaded for this exact selection (a duplicate warning must not upload them twice).
-  const uploadedRef = useRef<{ files: File[]; uploaded: UploadedFile[] } | null>(null);
+  const [emptyError, setEmptyError] = useState(false);
 
   useEffect(() => {
     if (!isManager) return;
@@ -51,36 +45,27 @@ export function CreateOfferDialog({
       .catch(() => undefined);
   }, [isManager]);
 
-  async function submit(force: boolean) {
-    if (!offerName.trim()) return;
+  async function submit() {
+    if (!title.trim() && !description.trim()) {
+      setEmptyError(true);
+      return;
+    }
     setLoading(true);
     try {
-      let uploaded: UploadedFile[];
-      if (uploadedRef.current?.files === files) {
-        uploaded = uploadedRef.current.uploaded;
-      } else {
-        const res = await uploadFilesOnly(files);
-        if (res.failed.length) toast.error(describeFailedUploads(res.failed));
-        uploaded = res.uploaded;
-        uploadedRef.current = { files, uploaded };
-      }
+      const { uploaded, failed } = await uploadFilesOnly(files);
+      if (failed.length) toast.error(describeFailedUploads(failed));
       const res = await fetch('/api/offers', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          offerName,
+          offerName: title,
+          notes: description,
           geo,
-          notes,
           attachments: uploaded,
-          force,
           ...(isManager && buyerId ? { buyerId } : {}),
         }),
       });
       const data = await res.json().catch(() => ({}));
-      if (res.status === 409 && data?.error === 'duplicate') {
-        setDuplicates(data.duplicates ?? []);
-        return;
-      }
       if (!res.ok) {
         toast.error(data?.error ?? t('common.serverError'));
         return;
@@ -94,6 +79,13 @@ export function CreateOfferDialog({
     }
   }
 
+  const submitOnCtrlEnter = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+      e.preventDefault();
+      void submit();
+    }
+  };
+
   return (
     <Dialog open onOpenChange={onClose}>
       <DialogContent className="flex max-h-[calc(100dvh-1.5rem)] max-w-lg flex-col gap-0 overflow-hidden p-0 sm:max-h-[calc(100dvh-2rem)]">
@@ -104,7 +96,7 @@ export function CreateOfferDialog({
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            void submit(false);
+            void submit();
           }}
           onPaste={(e) => {
             const pasted = filesFromPaste(e);
@@ -116,34 +108,42 @@ export function CreateOfferDialog({
         >
           <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-6 py-4 [-webkit-overflow-scrolling:touch]">
             <div className="space-y-2">
-              <Label htmlFor="offer-name">{t('offers.field.offerName')} *</Label>
+              <Label htmlFor="offer-title">{t('offers.field.offerName')}</Label>
               <Input
-                id="offer-name"
-                value={offerName}
+                id="offer-title"
+                value={title}
                 onChange={(e) => {
-                  setOfferName(e.target.value);
-                  setDuplicates(null);
+                  setTitle(e.target.value);
+                  setEmptyError(false);
                 }}
-                placeholder={t('offers.placeholder.offerName')}
-                required
+                onKeyDown={submitOnCtrlEnter}
                 autoFocus
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="offer-geo">{t('offers.field.geo')}</Label>
-              <OfferGeoInput
-                id="offer-geo"
-                value={geo}
-                onChange={(g) => {
-                  setGeo(g);
-                  setDuplicates(null);
+              <Label htmlFor="offer-description">{t('offers.field.notes')}</Label>
+              <Textarea
+                id="offer-description"
+                value={description}
+                onChange={(e) => {
+                  setDescription(e.target.value);
+                  setEmptyError(false);
                 }}
+                rows={6}
+                onKeyDown={submitOnCtrlEnter}
+                aria-invalid={emptyError || undefined}
               />
+              {emptyError && <p className="text-xs text-destructive">{t('offers.emptyRequestError')}</p>}
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="offer-geo">{t('offers.field.geo')}</Label>
+              <OfferGeoInput id="offer-geo" value={geo} onChange={setGeo} />
             </div>
             {isManager && buyers.length > 0 && (
               <div className="space-y-2">
-                <Label>{t('offers.field.buyer')}</Label>
+                <Label htmlFor="offer-buyer">{t('offers.field.buyer')}</Label>
                 <select
+                  id="offer-buyer"
                   className="w-full h-10 rounded-lg border border-input bg-background px-3 text-sm"
                   value={buyerId}
                   onChange={(e) => setBuyerId(e.target.value)}
@@ -159,21 +159,6 @@ export function CreateOfferDialog({
                 </select>
               </div>
             )}
-            <div className="space-y-2">
-              <Label htmlFor="offer-notes">
-                {t('offers.field.notes')} <span className="font-normal text-muted-foreground">· {t('offers.optional')}</span>
-              </Label>
-              <Textarea
-                id="offer-notes"
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                rows={3}
-                placeholder={t('offers.placeholder.notes')}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) e.currentTarget.form?.requestSubmit();
-                }}
-              />
-            </div>
             <TaskFileUploadField
               files={files}
               onChange={setFiles}
@@ -183,26 +168,6 @@ export function CreateOfferDialog({
               uploadLabel={t('common.upload')}
               emptyLabel={t('tasks.create.noAttachmentsYet')}
             />
-
-            {duplicates && (
-              <div className="space-y-2 rounded-lg border border-status-problem/40 bg-status-problem/5 p-3 text-sm">
-                <p className="font-medium">{t('offers.duplicateTitle')}</p>
-                <ul className="space-y-1">
-                  {duplicates.map((d) => (
-                    <li key={d.id} className="flex flex-wrap items-center gap-2">
-                      <Link href={`/offers/${d.id}`} className="text-primary hover:underline" target="_blank">
-                        {formatOfferNumber(d.number)} {d.offerName}
-                      </Link>
-                      <span className="text-xs text-muted-foreground">
-                        {d.geo.join(', ')} · {d.buyer?.name}
-                      </span>
-                      <OfferStageBadge stage={d.stage} />
-                    </li>
-                  ))}
-                </ul>
-                <p className="text-xs text-muted-foreground">{t('offers.duplicateHint')}</p>
-              </div>
-            )}
           </div>
 
           <div className="flex shrink-0 items-center justify-end gap-2 border-t border-border bg-background px-6 py-4">
@@ -210,15 +175,9 @@ export function CreateOfferDialog({
             <Button type="button" variant="outline" onClick={onClose}>
               {t('common.cancel')}
             </Button>
-            {duplicates ? (
-              <Button type="button" loading={loading} onClick={() => void submit(true)}>
-                {t('offers.createAnyway')}
-              </Button>
-            ) : (
-              <Button type="submit" loading={loading} disabled={!offerName.trim()}>
-                {t('offers.submit')}
-              </Button>
-            )}
+            <Button type="submit" loading={loading}>
+              {t('offers.submit')}
+            </Button>
           </div>
         </form>
       </DialogContent>

@@ -66,23 +66,11 @@ export async function POST(req: NextRequest) {
   const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
   const { data, error } = parseOfferFields({ ...body, offerName: body.offerName ?? '' });
   if (error) return NextResponse.json({ error }, { status: 400 });
-  const offerName = data.offerName as string;
+  const offerName = (data.offerName as string | undefined) ?? '';
   const geo = (data.geo as string[] | undefined) ?? [];
-
-  // Duplicate guard: an open request for the same offer with an overlapping GEO.
-  if (!body.force) {
-    const duplicates = await prisma.offerRequest.findMany({
-      where: {
-        offerName: { equals: offerName, mode: 'insensitive' },
-        stage: { notIn: [...OFFER_CLOSED_STAGES] },
-        ...(geo.length ? { geo: { hasSome: geo } } : {}),
-      },
-      select: { id: true, number: true, offerName: true, geo: true, stage: true, buyer: { select: { name: true, login: true } } },
-      take: 5,
-    });
-    if (duplicates.length > 0) {
-      return NextResponse.json({ error: 'duplicate', duplicates }, { status: 409 });
-    }
+  // Requests are not unique — only an entirely empty request is refused.
+  if (!offerName && !data.notes) {
+    return NextResponse.json({ error: 'Заповніть заголовок або опис заявки' }, { status: 400 });
   }
 
   const attachments = parseAttachmentInputs(body.attachments);

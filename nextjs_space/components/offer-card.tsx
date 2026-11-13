@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { Clock, MessageSquare, Paperclip, UserX } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
-import { formatOfferNumber, OFFER_CLOSED_STAGES } from '@/lib/offer-stages';
+import { formatOfferNumber, OFFER_CLOSED_STAGES, offerDisplayTitle } from '@/lib/offer-stages';
 import { daysSince, formatRelativeTime } from '@/lib/offer-time';
 import { OfferStageBadge } from '@/components/offer-stage-badge';
 import { useTranslation } from '@/context/locale-context';
@@ -13,6 +13,7 @@ export type OfferListItem = {
   id: string;
   number: number;
   offerName: string;
+  notes?: string | null;
   geo: string[];
   stage: string;
   stageChangedAt?: string;
@@ -72,7 +73,7 @@ export function OfferCard({
         <div className={cn('space-y-2.5', compact ? 'p-3' : 'p-4')}>
           <div className="flex items-start justify-between gap-2">
             <h3 className={cn('font-semibold leading-snug line-clamp-2 break-words', compact ? 'text-sm' : 'text-base')}>
-              {offer.offerName}
+              {offerDisplayTitle(offer) || formatOfferNumber(offer.number)}
             </h3>
             <span className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-muted-foreground">
               {formatOfferNumber(offer.number)}

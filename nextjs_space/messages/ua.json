@@ -603,10 +603,10 @@
     "subtitleManager": "Усі заявки байєрів. Перетягуйте картки між колонками.",
     "create": "Нова заявка",
     "createTitle": "Нова заявка на офер",
-    "createSubtitle": "Достатньо назви офера і GEO — решту Affiliate Manager уточнить у коментарях.",
+    "createSubtitle": "Опишіть, що потрібно завести — Affiliate Manager уточнить деталі в коментарях.",
     "created": "Заявку створено",
     "saved": "Збережено",
-    "searchPlaceholder": "Пошук за назвою, байєром, OR-номером…",
+    "searchPlaceholder": "Пошук за заголовком, описом, байєром, OR-номером…",
     "allStages": "Усі етапи",
     "scopeAll": "Усі заявки",
     "scopeMine": "Мої",
@@ -620,9 +620,6 @@
     "unassigned": "Не призначено",
     "buyerMe": "Я",
     "attachmentsHint": "Скріншоти чи умови, якщо є. Можна вставити з буфера.",
-    "duplicateTitle": "Схожа відкрита заявка вже існує:",
-    "duplicateHint": "Перевірте, чи це не дубль. Якщо це інша заявка — створіть її все одно.",
-    "createAnyway": "Створити все одно",
     "stageChanged": "Етап змінено",
     "rejectTitle": "Відмовити в заявці",
     "rejectReasonLabel": "Причина відмови",
@@ -646,15 +643,11 @@
       "REJECTED": "Відмова"
     },
     "field": {
-      "offerName": "Назва офера",
+      "offerName": "Заголовок",
       "geo": "GEO",
-      "notes": "Коментар",
+      "notes": "Опис",
       "buyer": "Байєр",
       "manager": "Affiliate Manager"
-    },
-    "placeholder": {
-      "offerName": "Напр. SuperSlots Casino",
-      "notes": "Необовʼязково"
     },
     "subtitleBuyerDept": "Заявки вашого підрозділу. Подайте нову або стежте, як рухаються наявні.",
     "scopeDepartment": "Заявки підрозділу",
@@ -711,7 +704,8 @@
     "attachFile": "Прикріпити файл",
     "removeFile": "Прибрати {name}",
     "composerHint": "Ctrl + Enter — надіслати · файли можна вставити або перетягнути",
-    "stepUpcoming": "далі"
+    "stepUpcoming": "далі",
+    "emptyRequestError": "Заповніть заголовок або опис заявки"
   },
   "offerRole": {
     "NONE": "Без доступу",

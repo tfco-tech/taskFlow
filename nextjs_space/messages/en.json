@@ -603,10 +603,10 @@
     "subtitleManager": "All buyer requests. Drag cards between columns.",
     "create": "New request",
     "createTitle": "New offer request",
-    "createSubtitle": "The offer name and GEO are enough — the Affiliate Manager will ask the rest in comments.",
+    "createSubtitle": "Describe what needs to be set up — the Affiliate Manager will clarify details in comments.",
     "created": "Request created",
     "saved": "Saved",
-    "searchPlaceholder": "Search by name, buyer, OR number…",
+    "searchPlaceholder": "Search by title, description, buyer, OR number…",
     "allStages": "All stages",
     "scopeAll": "All requests",
     "scopeMine": "Mine",
@@ -620,9 +620,6 @@
     "unassigned": "Unassigned",
     "buyerMe": "Me",
     "attachmentsHint": "Screenshots or terms, if any. You can paste from the clipboard.",
-    "duplicateTitle": "A similar open request already exists:",
-    "duplicateHint": "Check it is not a duplicate. If it is a different request, create it anyway.",
-    "createAnyway": "Create anyway",
     "stageChanged": "Stage changed",
     "rejectTitle": "Reject request",
     "rejectReasonLabel": "Rejection reason",
@@ -646,15 +643,11 @@
       "REJECTED": "Rejected"
     },
     "field": {
-      "offerName": "Offer name",
+      "offerName": "Title",
       "geo": "GEO",
-      "notes": "Comment",
+      "notes": "Description",
       "buyer": "Buyer",
       "manager": "Affiliate Manager"
-    },
-    "placeholder": {
-      "offerName": "e.g. SuperSlots Casino",
-      "notes": "Optional"
     },
     "subtitleBuyerDept": "Your department’s requests. Submit a new one or follow how the others move.",
     "scopeDepartment": "Department requests",
@@ -711,7 +704,8 @@
     "attachFile": "Attach file",
     "removeFile": "Remove {name}",
     "composerHint": "Ctrl + Enter to send · paste or drop files",
-    "stepUpcoming": "next"
+    "stepUpcoming": "next",
+    "emptyRequestError": "Fill in a title or a description"
   },
   "offerRole": {
     "NONE": "No access",

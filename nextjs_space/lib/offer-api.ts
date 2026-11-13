@@ -69,7 +69,7 @@ function optText(v: unknown, max = 500): string | null {
 }
 
 /**
- * Editable request fields from a JSON body: offer name, GEO and notes.
+ * Editable request fields from a JSON body: optional title (`offerName`), GEO and description (`notes`).
  * Only keys present in the body are returned, so the same parser serves create and partial update.
  */
 export function parseOfferFields(body: Record<string, unknown>): {
@@ -79,11 +79,8 @@ export function parseOfferFields(body: Record<string, unknown>): {
   const data: Partial<Prisma.OfferRequestUncheckedCreateInput> = {};
   const has = (k: string) => Object.prototype.hasOwnProperty.call(body, k);
 
-  if (has('offerName')) {
-    const name = optText(body.offerName, 200);
-    if (!name) return { data, error: 'Назва офера обовʼязкова' };
-    data.offerName = name;
-  }
+  // Title is optional; the description carries the request.
+  if (has('offerName')) data.offerName = optText(body.offerName, 200) ?? '';
   if (has('geo')) data.geo = normalizeGeoList(body.geo);
   if (has('notes')) data.notes = optText(body.notes, 20000);
   return { data };

@@ -11,7 +11,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import { useTranslation } from '@/context/locale-context';
 import { useLiveRefresh } from '@/context/live-updates-context';
-import { OFFER_STAGES } from '@/lib/offer-stages';
+import { OFFER_STAGES, offerDisplayTitle } from '@/lib/offer-stages';
 import { OfferCard, type OfferListItem } from '@/components/offer-card';
 import { OfferStageDot } from '@/components/offer-stage-badge';
 import { moveOfferStage, OfferRejectDialog, offerStageNeedsDialog } from '@/components/offer-stage-dialog';
@@ -425,7 +425,7 @@ export function OffersClient({
       {pendingMove && (
         <OfferRejectDialog
           offerId={pendingMove.offer.id}
-          offerName={pendingMove.offer.offerName}
+          offerName={offerDisplayTitle(pendingMove.offer)}
           onClose={() => setPendingMove(null)}
           onDone={() => {
             setPendingMove(null);

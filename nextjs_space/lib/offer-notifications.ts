@@ -2,7 +2,7 @@ import { prisma } from '@/lib/prisma';
 import { publishLive } from '@/lib/live-events';
 import { isSlackConfigured, sendSlackDm, type SlackBlock } from '@/lib/slack';
 import { listAffiliateManagerIds } from '@/lib/offer-access';
-import { formatOfferNumber, formatOfferRef } from '@/lib/offer-stages';
+import { formatOfferNumber, formatOfferRef, offerDisplayTitle } from '@/lib/offer-stages';
 
 export const OFFER_NOTIFICATION_TYPES = {
   OFFER_CREATED: 'OFFER_CREATED',
@@ -25,11 +25,12 @@ export type OfferNotifySnapshot = {
   geo: string[];
 };
 
-export function offerNotifySnapshot(r: OfferNotifySnapshot): OfferNotifySnapshot {
+export function offerNotifySnapshot(r: OfferNotifySnapshot & { notes?: string | null }): OfferNotifySnapshot {
   return {
     id: r.id,
     number: r.number,
-    offerName: r.offerName,
+    // Title is optional: fall back to the first line of the description.
+    offerName: offerDisplayTitle(r),
     buyerId: r.buyerId,
     managerId: r.managerId,
     stage: r.stage,
@@ -128,7 +129,7 @@ export function buildOfferSlackNotification(opts: {
   const stage = String(payload.stage ?? request.stage);
   const pairs: Array<[string, string]> = [
     ['🆔 ID', formatOfferNumber(request.number) || '—'],
-    ['📌 Offer', request.offerName || '—'],
+    ['📌 Title', request.offerName || '—'],
     ['🌍 GEO', request.geo.length ? request.geo.join(', ') : '—'],
     ['👤 By', actorName],
     ['📊 Stage', STAGE_EN[stage] ?? stage],

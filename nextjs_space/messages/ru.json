@@ -603,10 +603,10 @@
     "subtitleManager": "Все заявки байеров. Перетаскивайте карточки между колонками.",
     "create": "Новая заявка",
     "createTitle": "Новая заявка на оффер",
-    "createSubtitle": "Достаточно названия оффера и GEO — остальное Affiliate Manager уточнит в комментариях.",
+    "createSubtitle": "Опишите, что нужно завести — Affiliate Manager уточнит детали в комментариях.",
     "created": "Заявка создана",
     "saved": "Сохранено",
-    "searchPlaceholder": "Поиск по названию, байеру, OR-номеру…",
+    "searchPlaceholder": "Поиск по заголовку, описанию, байеру, OR-номеру…",
     "allStages": "Все этапы",
     "scopeAll": "Все заявки",
     "scopeMine": "Мои",
@@ -620,9 +620,6 @@
     "unassigned": "Не назначен",
     "buyerMe": "Я",
     "attachmentsHint": "Скриншоты или условия, если есть. Можно вставить из буфера.",
-    "duplicateTitle": "Похожая открытая заявка уже существует:",
-    "duplicateHint": "Проверьте, не дубль ли это. Если это другая заявка — создайте её всё равно.",
-    "createAnyway": "Создать всё равно",
     "stageChanged": "Этап изменён",
     "rejectTitle": "Отказать в заявке",
     "rejectReasonLabel": "Причина отказа",
@@ -646,15 +643,11 @@
       "REJECTED": "Отказ"
     },
     "field": {
-      "offerName": "Название оффера",
+      "offerName": "Заголовок",
       "geo": "GEO",
-      "notes": "Комментарий",
+      "notes": "Описание",
       "buyer": "Байер",
       "manager": "Affiliate Manager"
-    },
-    "placeholder": {
-      "offerName": "Напр. SuperSlots Casino",
-      "notes": "Необязательно"
     },
     "subtitleBuyerDept": "Заявки вашего подразделения. Подайте новую или следите, как движутся текущие.",
     "scopeDepartment": "Заявки подразделения",
@@ -711,7 +704,8 @@
     "attachFile": "Прикрепить файл",
     "removeFile": "Убрать {name}",
     "composerHint": "Ctrl + Enter — отправить · файлы можно вставить или перетащить",
-    "stepUpcoming": "далее"
+    "stepUpcoming": "далее",
+    "emptyRequestError": "Заполните заголовок или описание заявки"
   },
   "offerRole": {
     "NONE": "Без доступа",

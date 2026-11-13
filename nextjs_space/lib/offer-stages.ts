@@ -37,10 +37,22 @@ export function formatOfferNumber(number: number | null | undefined): string {
   return `OR-${Number(number)}`;
 }
 
+/**
+ * What to show for a request: its title, or the first line of the description when the
+ * title is empty (titles are optional). Empty string when both are empty.
+ */
+export function offerDisplayTitle(r: { offerName?: string | null; notes?: string | null }): string {
+  const title = (r.offerName ?? '').trim();
+  if (title) return title;
+  const firstLine = (r.notes ?? '').split('\n').map((l) => l.trim()).find(Boolean) ?? '';
+  return firstLine.length > 80 ? `${firstLine.slice(0, 80)}…` : firstLine;
+}
+
 export function formatOfferRef(number: number | null | undefined, offerName?: string | null): string {
   const ref = formatOfferNumber(number);
-  const name = (offerName ?? '').trim() || 'Offer';
-  return ref ? `${ref} ${name}` : name;
+  const name = (offerName ?? '').trim();
+  if (!ref) return name || 'Offer';
+  return name ? `${ref} ${name}` : ref;
 }
 
 /** Parse a geo list from an array or a comma/space separated string into upper-case codes. */

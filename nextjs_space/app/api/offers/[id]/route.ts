@@ -58,6 +58,12 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
     data.managerId = managerId;
   }
 
+  const nextTitle = 'offerName' in data ? String(data.offerName ?? '') : l.request.offerName;
+  const nextNotes = 'notes' in data ? data.notes : l.request.notes;
+  if (!nextTitle.trim() && !String(nextNotes ?? '').trim()) {
+    return NextResponse.json({ error: 'Заповніть заголовок або опис заявки' }, { status: 400 });
+  }
+
   const changed = Object.keys(data).filter((k) => {
     const before = (l.request as Record<string, unknown>)[k];
     const after = (data as Record<string, unknown>)[k];
