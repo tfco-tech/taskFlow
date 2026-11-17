@@ -35,7 +35,6 @@ export async function GET(req: NextRequest) {
   const where: any = {};
   if (status) where.status = status;
   if (priority) where.priority = priority;
-  if (departmentId) where.departmentId = departmentId;
   if (parentId) where.parentId = parentId;
   if (topLevel === 'true') where.parentId = null;
 
@@ -79,6 +78,12 @@ export async function GET(req: NextRequest) {
   if (assigneeId) {
     const assigneeClause = assignedToUserFilter(assigneeId);
     where.AND = [...(where.AND ?? []), assigneeClause];
+  }
+
+  // Executing department filter. ANDed so it only narrows the role's visible set
+  // (role filters may themselves constrain departmentId, e.g. HEAD "outgoing").
+  if (departmentId) {
+    where.AND = [...(where.AND ?? []), { departmentId }];
   }
 
   const tasks = await prisma.task.findMany({

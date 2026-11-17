@@ -58,6 +58,8 @@ export function TasksClient({ user, taskViewDepartmentIds = [] }: TasksClientPro
   const [statusFilter, setStatusFilter] = useState('');
   const [priorityFilter, setPriorityFilter] = useState('');
   const [assigneeFilter, setAssigneeFilter] = useState('');
+  const [departmentFilter, setDepartmentFilter] = useState('');
+  const [departments, setDepartments] = useState<{ id: string; name: string }[]>([]);
   const [deadlineFilter, setDeadlineFilter] = useState<DeadlineFilter>('');
   const [assignees, setAssignees] = useState<{ id: string; name: string; departmentId?: string | null }[]>([]);
   const [scope, setScope] = useState(() => searchParams.get('scope') ?? '');
@@ -128,6 +130,44 @@ export function TasksClient({ user, taskViewDepartmentIds = [] }: TasksClientPro
       .catch(console.error);
   }, [user, taskViewDepartmentIds]);
 
+  // Department filter: admins see every department; others — own department plus task-view grants.
+  const canFilterByDepartment =
+    hasAdminAccess(user) || user?.role === 'HEAD' || taskViewDepartmentIds.length > 0;
+
+  useEffect(() => {
+    if (!canFilterByDepartment) {
+      setDepartments([]);
+      return;
+    }
+    fetch('/api/departments')
+      .then((r) => r.json())
+      .then((data) => {
+        const list = Array.isArray(data) ? data : [];
+        const isAdmin = hasAdminAccess(user);
+        const visibleDepts = new Set<string>(taskViewDepartmentIds);
+        if (user?.departmentId) visibleDepts.add(user.departmentId);
+        setDepartments(
+          list
+            .filter((d: { id?: string }) => !!d?.id && (isAdmin || visibleDepts.has(d.id as string)))
+            .map((d: { id: string; name: string }) => ({ id: d.id, name: d.name })),
+        );
+      })
+      .catch(console.error);
+  }, [user, taskViewDepartmentIds, canFilterByDepartment]);
+
+  // With a department picked, offer only its people as assignees.
+  const assigneeOptions = departmentFilter
+    ? assignees.filter((u) => u.departmentId === departmentFilter)
+    : assignees;
+
+  function changeDepartmentFilter(next: string) {
+    setDepartmentFilter(next);
+    if (next && assigneeFilter) {
+      const current = assignees.find((u) => u.id === assigneeFilter);
+      if (current && current.departmentId !== next) setAssigneeFilter('');
+    }
+  }
+
   useEffect(() => {
     const fromUrl = searchParams.get('scope') ?? '';
     setScope((prev) => (prev === fromUrl ? prev : fromUrl));
@@ -155,6 +195,7 @@ export function TasksClient({ user, taskViewDepartmentIds = [] }: TasksClientPro
     if (priorityFilter) params.set('priority', priorityFilter);
     // "My tasks" already means assignee = me; skip extra assignee filter.
     if (assigneeFilter && scope !== 'assigned') params.set('assigneeId', assigneeFilter);
+    if (departmentFilter) params.set('departmentId', departmentFilter);
     if (scope) params.set('scope', scope);
     setLoading(true);
     fetch(`/api/tasks?${params}`)
@@ -162,7 +203,7 @@ export function TasksClient({ user, taskViewDepartmentIds = [] }: TasksClientPro
       .then((data) => setTasks(Array.isArray(data) ? data : []))
       .catch(console.error)
       .finally(() => setLoading(false));
-  }, [statusFilter, priorityFilter, assigneeFilter, scope]);
+  }, [statusFilter, priorityFilter, assigneeFilter, departmentFilter, scope]);
 
   useEffect(() => { fetchTasks(); }, [fetchTasks]);
 
@@ -200,7 +241,9 @@ export function TasksClient({ user, taskViewDepartmentIds = [] }: TasksClientPro
   );
 
   const canCreate = user?.role === 'ADMIN' || user?.role === 'HEAD' || user?.role === 'EMPLOYEE';
-  const hasFilters = !!(search || statusFilter || priorityFilter || assigneeFilter || deadlineFilter || scope);
+  const hasFilters = !!(
+    search || statusFilter || priorityFilter || assigneeFilter || departmentFilter || deadlineFilter || scope
+  );
   const isAdminUser = hasAdminAccess(user);
   const isPureAdmin = user?.role === 'ADMIN';
   const isSuperAdminWithDept = !!user?.isSuperAdmin && !!user?.departmentId && !isPureAdmin;
@@ -230,7 +273,13 @@ export function TasksClient({ user, taskViewDepartmentIds = [] }: TasksClientPro
   ];
 
   const employeeScopeTabs = [
-    { key: '', label: t('tasks.scopeAll'), hint: t('tasks.scopeEmployeeAllHint') },
+    {
+      key: '',
+      label: t('tasks.scopeAll'),
+      hint: taskViewDepartmentIds.length > 0
+        ? t('tasks.scopeEmployeeAllGrantsHint')
+        : t('tasks.scopeEmployeeAllHint'),
+    },
     myTasksTab,
     createdByMeTab,
   ];
@@ -329,12 +378,26 @@ export function TasksClient({ user, taskViewDepartmentIds = [] }: TasksClientPro
           onChange={(e) => setAssigneeFilter(e.target.value)}
         >
           <option value="">{t('tasks.allAssignees')}</option>
-          {assignees.map((u) => (
+          {assigneeOptions.map((u) => (
             <option key={u.id} value={u.id}>
               {u.name}
             </option>
           ))}
         </select>
+        {canFilterByDepartment && departments.length > 0 && (
+          <select
+            className="h-10 max-w-[220px] rounded-lg border border-input bg-background px-3 text-sm"
+            value={departmentFilter}
+            onChange={(e) => changeDepartmentFilter(e.target.value)}
+          >
+            <option value="">{t('tasks.allDepartments')}</option>
+            {departments.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.name}
+              </option>
+            ))}
+          </select>
+        )}
         <select
           className="h-10 rounded-lg border border-input bg-background px-3 text-sm"
           value={deadlineFilter}
