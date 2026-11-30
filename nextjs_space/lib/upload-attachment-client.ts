@@ -9,17 +9,55 @@ export type FailedUpload = {
   error: string;
 };
 
+/**
+ * Chunk size for /api/upload/chunk. Kept well under nginx's default 1 MB request body limit,
+ * so large files (videos) are not rejected with HTTP 413 by a reverse proxy.
+ */
+const UPLOAD_CHUNK_BYTES = 768 * 1024;
+const CHUNK_RETRIES = 3;
+
+function newUploadId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+}
+
+async function sendChunk(file: File, uploadId: string, offset: number): Promise<Response> {
+  const chunk = file.slice(offset, offset + UPLOAD_CHUNK_BYTES);
+  const headers = {
+    'Content-Type': 'application/octet-stream',
+    'x-upload-id': uploadId,
+    'x-chunk-offset': String(offset),
+    'x-file-size': String(file.size),
+    'x-file-name': encodeURIComponent(file.name || 'file'),
+    'x-file-type': file.type || 'application/octet-stream',
+  };
+  let lastError: unknown;
+  for (let attempt = 0; attempt < CHUNK_RETRIES; attempt += 1) {
+    try {
+      const res = await fetch('/api/upload/chunk', { method: 'POST', headers, body: chunk });
+      // Retry only gateway/network hiccups; 4xx answers (type, size, auth) are final.
+      if (res.status < 500 || attempt === CHUNK_RETRIES - 1) return res;
+    } catch (e: unknown) {
+      lastError = e;
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error('Upload failed (network error)');
+}
+
 /** Upload a file to storage; returns metadata for later attachment registration. */
 export async function uploadFileOnly(file: File): Promise<UploadedFile> {
-  const form = new FormData();
-  form.append('file', file);
-
-  const uploadRes = await fetch('/api/upload', { method: 'POST', body: form });
-  if (!uploadRes.ok) {
-    // A reverse proxy rejection (e.g. 413) has no JSON body, so keep the status for diagnosis.
-    const err = await uploadRes.json().catch(() => ({}));
-    throw new Error(err?.error ?? `Upload failed (HTTP ${uploadRes.status})`);
-  }
+  const uploadId = newUploadId();
+  let offset = 0;
+  let uploadRes: Response;
+  do {
+    uploadRes = await sendChunk(file, uploadId, offset);
+    if (!uploadRes.ok) {
+      // A reverse proxy rejection (e.g. 413) has no JSON body, so keep the status for diagnosis.
+      const err = await uploadRes.json().catch(() => ({}));
+      throw new Error(err?.error ?? `Upload failed (HTTP ${uploadRes.status})`);
+    }
+    offset = Math.min(offset + UPLOAD_CHUNK_BYTES, file.size);
+  } while (offset < file.size);
 
   const { cloud_storage_path, fileName, contentType } = await uploadRes.json();
   return {

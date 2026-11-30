@@ -91,6 +91,49 @@ export async function saveUploadedFile(
   };
 }
 
+/** Partial chunked uploads live here; same volume as UPLOAD_DIR so finishing is a rename. */
+export const INCOMING_DIR = path.join(UPLOAD_DIR, '.incoming');
+
+/** Store a finished file from disk (moved, not copied, for local storage) and return its storage key. */
+export async function saveUploadedFileFromPath(
+  tempPath: string,
+  size: number,
+  fileName: string,
+  contentType: string,
+  isPublic = false,
+): Promise<{ cloud_storage_path: string; fileName: string; contentType: string }> {
+  const safeName = `${Date.now()}-${sanitizeFileName(fileName)}`;
+  const type = contentType || 'application/octet-stream';
+
+  if (useLocalStorage()) {
+    await fs.mkdir(UPLOAD_DIR, { recursive: true });
+    const rel = localRelativePath(safeName);
+    await fs.rename(tempPath, resolveLocalDiskPath(rel));
+    return { cloud_storage_path: `${LOCAL_STORAGE_PREFIX}${rel}`, fileName, contentType: type };
+  }
+
+  const s3 = createS3Client();
+  const { bucketName, folderPrefix } = getBucketConfig();
+  const prefix = isPublic ? `${folderPrefix}public/uploads` : `${folderPrefix}uploads`;
+  const cloud_storage_path = `${prefix}/${safeName}`;
+
+  try {
+    await s3.send(
+      new PutObjectCommand({
+        Bucket: bucketName,
+        Key: cloud_storage_path,
+        Body: createReadStream(tempPath),
+        ContentLength: size,
+        ContentType: type,
+      }),
+    );
+  } finally {
+    await fs.unlink(tempPath).catch(() => undefined);
+  }
+
+  return { cloud_storage_path, fileName, contentType: type };
+}
+
 export async function getFileUrl(
   cloudStoragePath: string,
   contentType: string,
@@ -141,6 +184,8 @@ export async function readLocalFileStream(relativePath: string): Promise<{
   contentType: string;
   fileName: string;
 }> {
+  // Dot-folders (e.g. .incoming partial uploads) are internal, never served.
+  if (relativePath.split('/').some((seg) => seg.startsWith('.'))) throw new Error('Invalid file path');
   const diskPath = resolveLocalDiskPath(relativePath.replace(/^uploads\//, ''));
   const stat = await fs.stat(diskPath);
   if (!stat.isFile()) throw new Error('Not a file');
