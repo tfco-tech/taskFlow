@@ -49,6 +49,28 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         token.isSuperAdmin = (user as any).isSuperAdmin ?? false;
         token.teamAccess = (user as any).teamAccess ?? 'FULL';
         token.canMultiAssign = !!(user as any).canMultiAssign;
+        return token;
+      }
+      if (!token.id) return token;
+
+      // Re-read on every session check: admins may change the department, role or
+      // permissions while the user stays logged in on a long-lived JWT.
+      try {
+        const fresh = await prisma.user.findUnique({
+          where: { id: token.id as string },
+          select: {
+            role: true,
+            departmentId: true,
+            isSuperAdmin: true,
+            teamAccess: true,
+            canMultiAssign: true,
+          },
+        });
+        if (!fresh) return null; // account deleted: end the session
+        Object.assign(token, fresh);
+      } catch (e) {
+        // Throwing here would log the user out on a transient DB error.
+        console.error('JWT refresh from DB failed, keeping existing claims', e);
       }
       return token;
     },
