@@ -3,25 +3,46 @@ import bcrypt from 'bcryptjs';
 
 const prisma = new PrismaClient();
 
+/**
+ * The seed upserts test users with known passwords (admin/admin123, …) and would reset the
+ * passwords of existing accounts with the same emails. Run it freely only on the local
+ * embedded PostgreSQL (port 5433). Any other database needs ALLOW_SEED=1 and must have no users yet
+ * (first deploy).
+ */
+async function assertSeedAllowed() {
+  const raw = process.env.DATABASE_URL;
+  let isLocal = false;
+  if (raw) {
+    try {
+      const url = new URL(raw);
+      isLocal = ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname) && url.port === '5433';
+    } catch {
+      // unparsable URL: treat as not local
+    }
+  }
+  if (isLocal) return;
+
+  if (process.env.ALLOW_SEED !== '1') {
+    throw new Error(
+      'Seed refused: DATABASE_URL is not the local dev database (127.0.0.1:5433). ' +
+        'The seed creates test accounts with known passwords. For the first deploy of an empty database run it with ALLOW_SEED=1.',
+    );
+  }
+  const users = await prisma.user.count();
+  if (users > 0) {
+    throw new Error(
+      `Seed refused: the database already has ${users} user(s); seeding would reset their passwords to the test ones.`,
+    );
+  }
+}
+
 async function main() {
+  await assertSeedAllowed();
+
   const hash = (pw: string) => bcrypt.hashSync(pw, 10);
   const withPassword = (password: string) => ({ password: hash(password), passwordPlain: password });
   const contact = (telegram: string, slackId: string, slackName: string) => ({ telegram, slackId, slackName });
   const withLogin = (login: string) => ({ login });
-
-  // Hidden test account
-  const testAdmin = await prisma.user.upsert({
-    where: { email: 'abacus-4e4e7e88@example.com' },
-    update: { ...withPassword('6#VXcniAbB'), ...withLogin('test_admin'), slackName: '@test_admin' },
-    create: {
-      ...withLogin('test_admin'),
-      email: 'abacus-4e4e7e88@example.com',
-      name: 'Test Admin',
-      ...contact('@test_admin', 'U00000001', '@test_admin'),
-      ...withPassword('6#VXcniAbB'),
-      role: 'ADMIN',
-    },
-  });
 
   // Admin account requested by user
   const admin = await prisma.user.upsert({

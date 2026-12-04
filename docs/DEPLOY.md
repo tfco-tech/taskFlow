@@ -142,10 +142,10 @@ The Docker image build uses placeholder `DATABASE_URL` / auth secrets only for N
 
 ```bash
 docker compose exec app npx prisma db push
-docker compose exec app npx prisma db seed
+docker compose exec -e ALLOW_SEED=1 app npx prisma db seed
 ```
 
-Seed creates test accounts (see README). Change or remove them in production.
+Seed creates test accounts with known passwords (see README). Change or remove them in production. Outside the local dev database the seed runs only with `ALLOW_SEED=1` and only while the database has no users, so a repeated run cannot reset real passwords.
 
 ### 2.5 Open the app
 

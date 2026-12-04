@@ -210,7 +210,7 @@ Quick production start (after clone on the server):
 cp .env.example .env   # set NEXTAUTH_SECRET, AUTH_SECRET, NEXTAUTH_URL, POSTGRES_PASSWORD
 docker compose up -d --build
 docker compose exec app npx prisma db push
-docker compose exec app npx prisma db seed   # first deploy only
+docker compose exec -e ALLOW_SEED=1 app npx prisma db seed   # first deploy only, empty DB
 ```
 
 App: `http://your-server:3000` (prefer HTTPS reverse proxy; set `NEXTAUTH_URL` accordingly).
