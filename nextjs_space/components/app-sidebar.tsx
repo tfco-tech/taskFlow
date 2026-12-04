@@ -152,7 +152,7 @@ export function AppSidebar({ user, mobileOpen = false, onMobileClose }: SidebarP
       <nav className="flex-1 p-2 space-y-1 overflow-y-auto" aria-label="Main">
         {links.map((link) => {
           const Icon = link.icon;
-          const badge = 'badge' in link ? link.badge : 0;
+          const badge = ('badge' in link ? link.badge : 0) ?? 0;
           const isActive = pathname === link.href || pathname?.startsWith(link.href + '/');
           const linkEl = (
             <Link

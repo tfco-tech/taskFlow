@@ -13,6 +13,14 @@ export default defineConfig([
       'react/no-unescaped-entities': 'off',
       '@typescript-eslint/no-explicit-any': 'off',
       '@typescript-eslint/no-unused-vars': 'warn',
+      // React Compiler rule from eslint-plugin-react-hooks 7. The app does not use the
+      // compiler, and its fetch-on-mount / `mounted` hydration effects are intentional.
+      'react-hooks/set-state-in-effect': 'warn',
     },
+  },
+  {
+    // CommonJS config files.
+    files: ['**/*.js', '**/*.cjs'],
+    rules: { '@typescript-eslint/no-require-imports': 'off' },
   },
 ]);

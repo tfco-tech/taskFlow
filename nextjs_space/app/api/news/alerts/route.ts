@@ -52,8 +52,8 @@ export async function POST(req: NextRequest) {
 
   const user = session.user as SessionUser;
   const body = await req.json();
-  const newsIds = Array.isArray(body.newsIds)
-    ? [...new Set(body.newsIds.map((id: unknown) => String(id).trim()).filter(Boolean))]
+  const newsIds: string[] = Array.isArray(body.newsIds)
+    ? [...new Set<string>(body.newsIds.map((id: unknown) => String(id).trim()).filter(Boolean))]
     : body.newsId
       ? [String(body.newsId).trim()].filter(Boolean)
       : [];

@@ -92,7 +92,12 @@ export function parseDomainAlertBody(body: unknown): { ok: true; data: DomainAle
                 : null,
       },
       campaign: {
-        id: campaignId === undefined || campaignId === null ? '?' : campaignId,
+        id:
+          campaignId === undefined || campaignId === null
+            ? '?'
+            : typeof campaignId === 'number'
+              ? campaignId
+              : String(campaignId),
         acc: acc === undefined || acc === null ? '' : String(acc),
         sub3,
       },

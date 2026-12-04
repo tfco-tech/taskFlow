@@ -3,7 +3,7 @@ import os from 'os';
 import { HeadBucketCommand } from '@aws-sdk/client-s3';
 import { Prisma } from '@prisma/client';
 import { createS3Client, getBucketConfig } from '@/lib/aws-config';
-import { UPLOAD_DIR, useLocalStorage } from '@/lib/file-storage';
+import { UPLOAD_DIR, isLocalStorage } from '@/lib/file-storage';
 import { getLiveClientCount } from '@/lib/live-events';
 import { prisma } from '@/lib/prisma';
 import { isSlackConfigured } from '@/lib/slack';
@@ -202,7 +202,7 @@ async function checkSchema(): Promise<HealthCheck> {
 async function checkStorage(): Promise<HealthCheck> {
   const started = performance.now();
   try {
-    if (useLocalStorage()) {
+    if (isLocalStorage()) {
       await fs.mkdir(UPLOAD_DIR, { recursive: true });
       await fs.access(UPLOAD_DIR, fs.constants.W_OK);
       return { id: 'storage', level: 'ok', code: 'local' };

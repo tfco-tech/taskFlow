@@ -21,7 +21,7 @@ function shouldServeInline(contentType: string): boolean {
   );
 }
 
-export function useLocalStorage(): boolean {
+export function isLocalStorage(): boolean {
   return !process.env.AWS_BUCKET_NAME?.trim();
 }
 
@@ -59,7 +59,7 @@ export async function saveUploadedFile(
 ): Promise<{ cloud_storage_path: string; fileName: string; contentType: string }> {
   const safeName = `${Date.now()}-${sanitizeFileName(fileName)}`;
 
-  if (useLocalStorage()) {
+  if (isLocalStorage()) {
     await fs.mkdir(UPLOAD_DIR, { recursive: true });
     const rel = localRelativePath(safeName);
     await fs.writeFile(resolveLocalDiskPath(rel), data);
@@ -105,7 +105,7 @@ export async function saveUploadedFileFromPath(
   const safeName = `${Date.now()}-${sanitizeFileName(fileName)}`;
   const type = contentType || 'application/octet-stream';
 
-  if (useLocalStorage()) {
+  if (isLocalStorage()) {
     await fs.mkdir(UPLOAD_DIR, { recursive: true });
     const rel = localRelativePath(safeName);
     await fs.rename(tempPath, resolveLocalDiskPath(rel));

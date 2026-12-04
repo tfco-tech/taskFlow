@@ -4,7 +4,7 @@ import fs from 'fs/promises';
 import path from 'path';
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/auth';
-import { INCOMING_DIR, saveUploadedFileFromPath, useLocalStorage } from '@/lib/file-storage';
+import { INCOMING_DIR, saveUploadedFileFromPath, isLocalStorage } from '@/lib/file-storage';
 import { isAllowedUpload, MAX_UPLOAD_BYTES } from '@/lib/content-type';
 
 /**
@@ -104,7 +104,7 @@ export async function POST(req: NextRequest) {
     console.error('POST /api/upload/chunk', e);
     await fs.unlink(partPath).catch(() => undefined);
     const msg = e instanceof Error ? e.message : 'Upload failed';
-    if (!useLocalStorage() && msg.includes('credentials')) {
+    if (!isLocalStorage() && msg.includes('credentials')) {
       return bad('S3 не налаштовано. Залиште AWS_BUCKET_NAME порожнім для локальних файлів або додайте ключі AWS.', 503);
     }
     return bad(msg || 'Помилка завантаження', 500);

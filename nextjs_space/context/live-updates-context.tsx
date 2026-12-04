@@ -110,7 +110,9 @@ export function useLiveRefresh(
 ) {
   const ctx = useContext(LiveUpdatesContext);
   const onEventRef = useRef(onEvent);
-  onEventRef.current = onEvent;
+  useEffect(() => {
+    onEventRef.current = onEvent;
+  });
   const topicsKey = topics.join(',');
   const taskId = opts?.taskId;
   const debounceMs = opts?.debounceMs ?? 300;
